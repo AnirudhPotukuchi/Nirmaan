@@ -1,0 +1,123 @@
+import { useState } from 'react';
+import { ArrowRight, BookOpen, ShieldCheck } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext.tsx';
+import { PWAInstallButton } from './PWAInstallButton.tsx';
+
+export function SignInView() {
+  const { signInWithGoogle, authError } = useAuth();
+  const [imgError, setImgError] = useState(false);
+
+  return (
+    <div className="min-h-screen flex flex-col lg:grid lg:grid-cols-12 items-stretch">
+      <div className="lg:col-span-6 flex flex-col justify-between p-8 sm:p-12 lg:p-16 bg-gradient-to-br from-[#F2F8F4] via-[#FFFFFF] to-[#FDF8EC] border-b lg:border-b-0 lg:border-r border-[#D4E2DA]">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/icon.svg"
+              alt="Nirmaan One"
+              className="w-8 h-8 rounded-lg shrink-0"
+            />
+            <span className="font-display text-lg font-bold tracking-tight text-[#092E26] whitespace-nowrap">
+              Nirmaan One
+            </span>
+          </div>
+          <span className="text-xs font-medium text-[#355246] whitespace-nowrap">
+            Nirmaan Organization
+          </span>
+        </div>
+
+        <div className="max-w-lg my-12 lg:my-0">
+          <p className="text-xs font-semibold text-emerald-800 mb-3">
+            Lifecycle Beneficiary Tracking System
+          </p>
+          <h1
+            className="font-display text-3xl sm:text-4xl font-bold text-[#092E26] tracking-tight leading-tight mb-5"
+            style={{ textWrap: 'balance' }}
+          >
+            One unified journey from classroom to sustainable livelihood.
+          </h1>
+          <p className="text-base text-slate-600 leading-relaxed mb-8">
+            Track every child and youth under a single Nirmaan ID across School
+            Adoption, Digital Bridge, Skill Development, and Impact Hiring—so no
+            student falls through the gap between programs.
+          </p>
+
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={signInWithGoogle}
+                className="inline-flex items-center justify-center gap-3 px-6 py-3 min-h-[44px] bg-[#092E26] hover:bg-[#0D4035] text-white text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#092E26]"
+              >
+                <span>Sign in with Google</span>
+                <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </button>
+
+              <PWAInstallButton variant="signin" />
+            </div>
+
+            {authError && (
+              <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-2.5">
+                {authError}
+              </p>
+            )}
+
+            <div className="flex items-center gap-2 text-xs text-[#355246] pt-2">
+              <ShieldCheck
+                className="w-4 h-4 text-emerald-700 shrink-0"
+                aria-hidden="true"
+              />
+              <span>
+                Authenticated access for Nirmaan program coordinators and field leads
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-8 border-t border-[#D4E2DA] flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#355246]">
+          <span>School Adoption</span>
+          <span aria-hidden="true">·</span>
+          <span>Digital Bridge</span>
+          <span aria-hidden="true">·</span>
+          <span>Skill Development</span>
+          <span aria-hidden="true">·</span>
+          <span>Impact Hiring</span>
+        </div>
+      </div>
+
+      <div className="lg:col-span-6 relative min-h-[340px] lg:min-h-screen bg-[#092E26] overflow-hidden">
+        {!imgError ? (
+          <img
+            src="/src/assets/images/nirmaan_school_adoption_1796641800772.jpg"
+            alt="Students learning together in a Nirmaan School Adoption classroom"
+            referrerPolicy="no-referrer"
+            onError={() => setImgError(true)}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#092E26] via-[#0E3F34] to-[#07201B] p-12 text-center">
+            <BookOpen
+              className="w-12 h-12 text-emerald-400 mb-4"
+              aria-hidden="true"
+            />
+            <p className="font-display text-lg font-semibold text-white">
+              Nirmaan School Adoption &amp; Youth Skilling
+            </p>
+          </div>
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#051B16]/90 via-[#07261F]/35 to-transparent" />
+        <div className="absolute bottom-0 left-0 right-0 p-8 sm:p-12 text-white">
+          <p className="text-xs font-medium text-amber-300 mb-2">
+            Cross-Program Continuity
+          </p>
+          <p className="font-display text-xl sm:text-2xl font-semibold leading-snug max-w-lg mb-3">
+            Identify when a School Adoption graduate is ready for Skill Development or Impact Hiring automatically.
+          </p>
+          <p className="text-xs text-emerald-100/80">
+            Powered by open-source PostgreSQL, Drizzle ORM, React, and Node.js
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

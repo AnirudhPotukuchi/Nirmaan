@@ -1,0 +1,147 @@
+import { relations } from 'drizzle-orm';
+import { integer, pgTable, serial, text, timestamp } from 'drizzle-orm/pg-core';
+
+export const users = pgTable('users', {
+  id: serial('id').primaryKey(),
+  uid: text('uid').notNull().unique(),
+  email: text('email').notNull(),
+  name: text('name'),
+  role: text('role').notNull().default('coordinator'),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+export const programs = pgTable('programs', {
+  id: serial('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  name: text('name').notNull(),
+  stageOrder: integer('stage_order').notNull(),
+  category: text('category').notNull(),
+  minAge: integer('min_age').notNull(),
+  maxAge: integer('max_age').notNull(),
+  description: text('description').notNull(),
+  nextProgramCode: text('next_program_code'),
+  eligibilityCriteria: text('eligibility_criteria').notNull(),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+export const beneficiaries = pgTable('beneficiaries', {
+  id: serial('id').primaryKey(),
+  nirmaanId: text('nirmaan_id').notNull().unique(),
+  fullName: text('full_name').notNull(),
+  dateOfBirth: text('date_of_birth').notNull(),
+  gender: text('gender').notNull(),
+  guardianName: text('guardian_name'),
+  phone: text('phone'),
+  district: text('district').notNull(),
+  state: text('state').notNull(),
+  educationLevel: text('education_level').notNull(),
+  householdIncomeBand: text('household_income_band').notNull(),
+  currentStage: text('current_stage').notNull(),
+  status: text('status').notNull().default('Active'),
+  createdByUid: text('created_by_uid'),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+export const enrollments = pgTable('enrollments', {
+  id: serial('id').primaryKey(),
+  beneficiaryId: integer('beneficiary_id')
+    .references(() => beneficiaries.id, { onDelete: 'cascade' })
+    .notNull(),
+  programId: integer('program_id')
+    .references(() => programs.id)
+    .notNull(),
+  cohort: text('cohort').notNull(),
+  centerName: text('center_name').notNull(),
+  enrolledDate: text('enrolled_date').notNull(),
+  exitDate: text('exit_date'),
+  enrollmentStatus: text('enrollment_status').notNull(),
+  attendancePct: integer('attendance_pct').default(90),
+  assessmentScore: integer('assessment_score'),
+  outcomeSummary: text('outcome_summary'),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+export const transitionRecommendations = pgTable('transition_recommendations', {
+  id: serial('id').primaryKey(),
+  beneficiaryId: integer('beneficiary_id')
+    .references(() => beneficiaries.id, { onDelete: 'cascade' })
+    .notNull(),
+  fromProgramId: integer('from_program_id')
+    .references(() => programs.id)
+    .notNull(),
+  toProgramId: integer('to_program_id')
+    .references(() => programs.id)
+    .notNull(),
+  eligibilityReason: text('eligibility_reason').notNull(),
+  priority: text('priority').notNull().default('High'),
+  status: text('status').notNull().default('Pending Review'),
+  reviewedByUid: text('reviewed_by_uid'),
+  notes: text('notes'),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+export const lifecycleEvents = pgTable('lifecycle_events', {
+  id: serial('id').primaryKey(),
+  beneficiaryId: integer('beneficiary_id')
+    .references(() => beneficiaries.id, { onDelete: 'cascade' })
+    .notNull(),
+  programId: integer('program_id').references(() => programs.id),
+  eventType: text('event_type').notNull(),
+  title: text('title').notNull(),
+  notes: text('notes'),
+  eventDate: text('event_date').notNull(),
+  recordedBy: text('recorded_by').notNull(),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+export const beneficiariesRelations = relations(beneficiaries, ({ many }) => ({
+  enrollments: many(enrollments),
+  transitions: many(transitionRecommendations),
+  events: many(lifecycleEvents),
+}));
+
+export const programsRelations = relations(programs, ({ many }) => ({
+  enrollments: many(enrollments),
+}));
+
+export const enrollmentsRelations = relations(enrollments, ({ one }) => ({
+  beneficiary: one(beneficiaries, {
+    fields: [enrollments.beneficiaryId],
+    references: [beneficiaries.id],
+  }),
+  program: one(programs, {
+    fields: [enrollments.programId],
+    references: [programs.id],
+  }),
+}));
+
+export const transitionRecommendationsRelations = relations(
+  transitionRecommendations,
+  ({ one }) => ({
+    beneficiary: one(beneficiaries, {
+      fields: [transitionRecommendations.beneficiaryId],
+      references: [beneficiaries.id],
+    }),
+    fromProgram: one(programs, {
+      fields: [transitionRecommendations.fromProgramId],
+      references: [programs.id],
+    }),
+    toProgram: one(programs, {
+      fields: [transitionRecommendations.toProgramId],
+      references: [programs.id],
+    }),
+  })
+);
+
+export const lifecycleEventsRelations = relations(lifecycleEvents, ({ one }) => ({
+  beneficiary: one(beneficiaries, {
+    fields: [lifecycleEvents.beneficiaryId],
+    references: [beneficiaries.id],
+  }),
+  program: one(programs, {
+    fields: [lifecycleEvents.programId],
+    references: [programs.id],
+  }),
+}));
