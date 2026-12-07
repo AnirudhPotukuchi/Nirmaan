@@ -106,12 +106,10 @@ All relational records are stored in PostgreSQL (`src/db/schema.ts`):
 3. Coordinators can click **Update Outcome** on any enrollment (`PATCH /api/enrollments/:id`) to change status to `Completed`, `Exited - Ready for Next`, or `Placed`, or directly enroll the beneficiary in another program (`POST /api/beneficiaries/:id/enrollments`).
 
 ### Step 4: Automated Cross-Program Eligibility Evaluation
-1. Whenever an enrollment is marked `Completed` or `Exited - Ready for Next`, or when a coordinator clicks **Evaluate Eligibility** in the **Transition Queue** (`POST /api/transitions/evaluate`), `evaluateBeneficiaryEligibility` runs:
-   - Calculates the beneficiary's current age from `date_of_birth`.
-   - Inspects completed/exited program enrollments and looks up `next_program_code`.
-   - Applies stage-bridging rules (e.g., if a student exits **School Adoption** under age 17 or at `Grade 10 Completed`, they are matched to **Digital Bridge**; older/Grade 12+ exits are matched to **Skill Development**; **Skill Development** graduates are matched to **Impact Hiring**).
-   - Skips any program the beneficiary is already enrolled in or already recommended for.
-   - Inserts a `Pending Review` row in `transition_recommendations`, updates the beneficiary's status to `Transition Ready`, and records a `Transition Triggered` event in `lifecycle_events`.
+1. Whenever an enrollment is marked `Completed` or `Exited - Ready for Next`, or when a coordinator clicks **Evaluate Eligibility** in the **Transition Queue** (`POST /api/transitions/evaluate`), the bulk eligibility engine evaluates records at scale:
+   - Executes a single SQL query joining completed/exited enrollments with beneficiary profiles and builds `O(1)` lookup sets for existing enrollments and active recommendations.
+   - Calculates each beneficiary's current age from `date_of_birth` and applies stage-bridging rules (e.g., School Adoption exits under age 17 or at `Grade 10 Completed` match **Digital Bridge**; older/Grade 12+ exits match **Skill Development**; **Skill Development** graduates match **Impact Hiring**).
+   - Batch-inserts new `Pending Review` rows into `transition_recommendations`, batch-updates `beneficiaries.status` to `Transition Ready`, and batch-logs `Transition Triggered` events in `lifecycle_events`.
 
 ### Step 5: Approving & Enrolling Transitions
 1. In `TransitionsView`, coordinators filter recommendations by `Pending Review`, `Referred`, `Enrolled`, or `All`.
@@ -122,11 +120,11 @@ All relational records are stored in PostgreSQL (`src/db/schema.ts`):
 
 ### Step 6: Custom Impact Reporting & Export
 1. Opening **Custom Reports** (`ReportsView`) queries `GET /api/reports/summary` with optional **District** and **Current Stage** filters.
-2. PostgreSQL aggregations compute:
+2. PostgreSQL `COUNT` and `GROUP BY` aggregations compute:
    - Total beneficiaries in scope, cross-program retention (beneficiaries enrolled in 2+ stages), enrolled transitions, and pending reviews.
    - **Program Intervention Breakdown**: Total enrollments, active count, completed/exited count, placements, and average assessment score per stage.
    - **District-Wise Reach & Outcomes**: Regional breakdown across Active, Transition Ready, Placed, and Needs Follow-up statuses.
-3. Coordinators can click **Print Report** (formatted via `@media print` CSS) or **Export CSV** to download a spreadsheet of the filtered records.
+3. Coordinators can click **Print Report** (formatted via `@media print` CSS) or **Export CSV** (`GET /api/reports/export.csv`), which streams filtered records from PostgreSQL in 1,000-row batches.
 
 ### Step 7: Android PWA Installation & Offline Support
 1. `vite-plugin-pwa` generates the Web App Manifest (`/manifest.webmanifest`) and Workbox service worker (`sw.js`) with precaching for app assets and runtime caching for fonts.
@@ -148,16 +146,17 @@ All `/api/*` endpoints (except `/api/health`) require `Authorization: Bearer <Fi
 | `GET` | `/api/health` | Health check |
 | `GET` | `/api/me` | Returns authenticated coordinator profile |
 | `GET` | `/api/programs` | Lists configured Nirmaan intervention stages |
-| `GET` | `/api/beneficiaries` | Lists beneficiaries with optional `search`, `stage`, `status`, `district` filters |
+| `GET` | `/api/beneficiaries` | Paginated (`page`, `pageSize=50`) list with `search`, `stage`, `status`, `district` filters |
 | `GET` | `/api/beneficiaries/:id` | Returns full dossier (enrollments, events, transitions) |
 | `POST` | `/api/beneficiaries` | Registers a new unified beneficiary and initial enrollment |
 | `POST` | `/api/beneficiaries/:id/enrollments` | Enrolls an existing beneficiary into a program |
 | `PATCH` | `/api/enrollments/:id` | Updates enrollment status/score/summary and triggers eligibility check |
 | `POST` | `/api/beneficiaries/:id/events` | Logs a counseling, home visit, verification, or placement event |
-| `GET` | `/api/transitions` | Lists transition recommendations (`status` filter supported) |
-| `POST` | `/api/transitions/evaluate` | Scans all beneficiaries and generates new eligible transitions |
+| `GET` | `/api/transitions` | Paginated (`page`, `pageSize=50`) transition queue with `status` filter |
+| `POST` | `/api/transitions/evaluate` | Bulk-scans all beneficiaries and batch-generates new eligible transitions |
 | `POST` | `/api/transitions/:id/action` | Processes `refer`, `enroll`, or `dismiss` on a transition |
-| `GET` | `/api/reports/summary` | Returns live PostgreSQL aggregations for custom reporting |
+| `GET` | `/api/reports/summary` | Returns live PostgreSQL `GROUP BY` aggregations for custom reporting |
+| `GET` | `/api/reports/export.csv` | Streams filtered beneficiary lifecycle records as a CSV download |
 
 ---
 

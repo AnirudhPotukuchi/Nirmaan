@@ -5,6 +5,7 @@ import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import {
   addEnrollmentAndEvaluate,
   createBeneficiaryWithEnrollment,
+  exportBeneficiariesBatch,
   getBeneficiaryDetail,
   getReportingSummary,
   listBeneficiaries,
@@ -51,8 +52,17 @@ app.get('/api/beneficiaries', requireAuth, async (req, res) => {
     const stage = typeof req.query.stage === 'string' ? req.query.stage : undefined;
     const status = typeof req.query.status === 'string' ? req.query.status : undefined;
     const district = typeof req.query.district === 'string' ? req.query.district : undefined;
+    const page = typeof req.query.page === 'string' ? Number(req.query.page) : 1;
+    const pageSize = typeof req.query.pageSize === 'string' ? Number(req.query.pageSize) : 50;
 
-    const data = await listBeneficiaries({ search, stage, status, district });
+    const data = await listBeneficiaries({
+      search,
+      stage,
+      status,
+      district,
+      page: Number.isFinite(page) ? page : 1,
+      pageSize: Number.isFinite(pageSize) ? pageSize : 50,
+    });
     res.json(data);
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to load beneficiaries.';
@@ -220,7 +230,13 @@ app.post('/api/beneficiaries/:id/events', requireAuth, async (req: AuthRequest, 
 app.get('/api/transitions', requireAuth, async (req, res) => {
   try {
     const status = typeof req.query.status === 'string' ? req.query.status : undefined;
-    const data = await listTransitions(status);
+    const page = typeof req.query.page === 'string' ? Number(req.query.page) : 1;
+    const pageSize = typeof req.query.pageSize === 'string' ? Number(req.query.pageSize) : 50;
+    const data = await listTransitions({
+      statusFilter: status,
+      page: Number.isFinite(page) ? page : 1,
+      pageSize: Number.isFinite(pageSize) ? pageSize : 50,
+    });
     res.json(data);
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to load transitions.';
@@ -273,6 +289,80 @@ app.get('/api/reports/summary', requireAuth, async (req, res) => {
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to build report summary.';
     res.status(500).json({ error: message });
+  }
+});
+
+function sanitizeCsvCell(value: string | number): string {
+  const str = String(value);
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+app.get('/api/reports/export.csv', requireAuth, async (req, res) => {
+  try {
+    const district = typeof req.query.district === 'string' ? req.query.district : undefined;
+    const stage = typeof req.query.stage === 'string' ? req.query.stage : undefined;
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="nirmaan-lifecycle-report-${new Date().toISOString().slice(0, 10)}.csv"`
+    );
+
+    const header = [
+      'Nirmaan ID',
+      'Full Name',
+      'Age',
+      'Gender',
+      'District',
+      'State',
+      'Education Level',
+      'Current Stage',
+      'Status',
+      'Program Journey',
+    ].join(',');
+    res.write(header + '\n');
+
+    const BATCH_SIZE = 1000;
+    let offset = 0;
+    while (true) {
+      const batch = await exportBeneficiariesBatch(
+        { district, stage },
+        offset,
+        BATCH_SIZE
+      );
+      if (batch.length === 0) break;
+
+      const chunk = batch
+        .map((b) =>
+          [
+            sanitizeCsvCell(b.nirmaanId),
+            sanitizeCsvCell(b.fullName),
+            b.age,
+            sanitizeCsvCell(b.gender),
+            sanitizeCsvCell(b.district),
+            sanitizeCsvCell(b.state),
+            sanitizeCsvCell(b.educationLevel),
+            sanitizeCsvCell(b.currentStage),
+            sanitizeCsvCell(b.status),
+            sanitizeCsvCell(b.journey),
+          ].join(',')
+        )
+        .join('\n');
+      res.write(chunk + '\n');
+
+      if (batch.length < BATCH_SIZE) break;
+      offset += BATCH_SIZE;
+    }
+
+    res.end();
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to export CSV.';
+    if (!res.headersSent) {
+      res.status(500).json({ error: message });
+    } else {
+      res.end();
+    }
   }
 });
 

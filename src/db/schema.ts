@@ -1,5 +1,12 @@
 import { relations } from 'drizzle-orm';
-import { integer, pgTable, serial, text, timestamp } from 'drizzle-orm/pg-core';
+import {
+  index,
+  integer,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+} from 'drizzle-orm/pg-core';
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
@@ -24,77 +31,113 @@ export const programs = pgTable('programs', {
   createdAt: timestamp('created_at').defaultNow(),
 });
 
-export const beneficiaries = pgTable('beneficiaries', {
-  id: serial('id').primaryKey(),
-  nirmaanId: text('nirmaan_id').notNull().unique(),
-  fullName: text('full_name').notNull(),
-  dateOfBirth: text('date_of_birth').notNull(),
-  gender: text('gender').notNull(),
-  guardianName: text('guardian_name'),
-  phone: text('phone'),
-  district: text('district').notNull(),
-  state: text('state').notNull(),
-  educationLevel: text('education_level').notNull(),
-  householdIncomeBand: text('household_income_band').notNull(),
-  currentStage: text('current_stage').notNull(),
-  status: text('status').notNull().default('Active'),
-  createdByUid: text('created_by_uid'),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
-});
+export const beneficiaries = pgTable(
+  'beneficiaries',
+  {
+    id: serial('id').primaryKey(),
+    nirmaanId: text('nirmaan_id').notNull().unique(),
+    fullName: text('full_name').notNull(),
+    dateOfBirth: text('date_of_birth').notNull(),
+    gender: text('gender').notNull(),
+    guardianName: text('guardian_name'),
+    phone: text('phone'),
+    district: text('district').notNull(),
+    state: text('state').notNull(),
+    educationLevel: text('education_level').notNull(),
+    householdIncomeBand: text('household_income_band').notNull(),
+    currentStage: text('current_stage').notNull(),
+    status: text('status').notNull().default('Active'),
+    createdByUid: text('created_by_uid'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (t) => [
+    index('idx_beneficiaries_district').on(t.district),
+    index('idx_beneficiaries_stage').on(t.currentStage),
+    index('idx_beneficiaries_status').on(t.status),
+    index('idx_beneficiaries_updated').on(t.updatedAt, t.id),
+    index('idx_beneficiaries_name').on(t.fullName),
+  ]
+);
 
-export const enrollments = pgTable('enrollments', {
-  id: serial('id').primaryKey(),
-  beneficiaryId: integer('beneficiary_id')
-    .references(() => beneficiaries.id, { onDelete: 'cascade' })
-    .notNull(),
-  programId: integer('program_id')
-    .references(() => programs.id)
-    .notNull(),
-  cohort: text('cohort').notNull(),
-  centerName: text('center_name').notNull(),
-  enrolledDate: text('enrolled_date').notNull(),
-  exitDate: text('exit_date'),
-  enrollmentStatus: text('enrollment_status').notNull(),
-  attendancePct: integer('attendance_pct').default(90),
-  assessmentScore: integer('assessment_score'),
-  outcomeSummary: text('outcome_summary'),
-  createdAt: timestamp('created_at').defaultNow(),
-});
+export const enrollments = pgTable(
+  'enrollments',
+  {
+    id: serial('id').primaryKey(),
+    beneficiaryId: integer('beneficiary_id')
+      .references(() => beneficiaries.id, { onDelete: 'cascade' })
+      .notNull(),
+    programId: integer('program_id')
+      .references(() => programs.id)
+      .notNull(),
+    cohort: text('cohort').notNull(),
+    centerName: text('center_name').notNull(),
+    enrolledDate: text('enrolled_date').notNull(),
+    exitDate: text('exit_date'),
+    enrollmentStatus: text('enrollment_status').notNull(),
+    attendancePct: integer('attendance_pct').default(90),
+    assessmentScore: integer('assessment_score'),
+    outcomeSummary: text('outcome_summary'),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (t) => [
+    index('idx_enrollments_beneficiary').on(t.beneficiaryId),
+    index('idx_enrollments_program').on(t.programId),
+    index('idx_enrollments_status').on(t.enrollmentStatus),
+  ]
+);
 
-export const transitionRecommendations = pgTable('transition_recommendations', {
-  id: serial('id').primaryKey(),
-  beneficiaryId: integer('beneficiary_id')
-    .references(() => beneficiaries.id, { onDelete: 'cascade' })
-    .notNull(),
-  fromProgramId: integer('from_program_id')
-    .references(() => programs.id)
-    .notNull(),
-  toProgramId: integer('to_program_id')
-    .references(() => programs.id)
-    .notNull(),
-  eligibilityReason: text('eligibility_reason').notNull(),
-  priority: text('priority').notNull().default('High'),
-  status: text('status').notNull().default('Pending Review'),
-  reviewedByUid: text('reviewed_by_uid'),
-  notes: text('notes'),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
-});
+export const transitionRecommendations = pgTable(
+  'transition_recommendations',
+  {
+    id: serial('id').primaryKey(),
+    beneficiaryId: integer('beneficiary_id')
+      .references(() => beneficiaries.id, { onDelete: 'cascade' })
+      .notNull(),
+    fromProgramId: integer('from_program_id')
+      .references(() => programs.id)
+      .notNull(),
+    toProgramId: integer('to_program_id')
+      .references(() => programs.id)
+      .notNull(),
+    eligibilityReason: text('eligibility_reason').notNull(),
+    priority: text('priority').notNull().default('High'),
+    status: text('status').notNull().default('Pending Review'),
+    reviewedByUid: text('reviewed_by_uid'),
+    notes: text('notes'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (t) => [
+    index('idx_transitions_beneficiary').on(t.beneficiaryId),
+    index('idx_transitions_status_created').on(t.status, t.createdAt),
+    index('idx_transitions_to_program').on(t.toProgramId),
+  ]
+);
 
-export const lifecycleEvents = pgTable('lifecycle_events', {
-  id: serial('id').primaryKey(),
-  beneficiaryId: integer('beneficiary_id')
-    .references(() => beneficiaries.id, { onDelete: 'cascade' })
-    .notNull(),
-  programId: integer('program_id').references(() => programs.id),
-  eventType: text('event_type').notNull(),
-  title: text('title').notNull(),
-  notes: text('notes'),
-  eventDate: text('event_date').notNull(),
-  recordedBy: text('recorded_by').notNull(),
-  createdAt: timestamp('created_at').defaultNow(),
-});
+export const lifecycleEvents = pgTable(
+  'lifecycle_events',
+  {
+    id: serial('id').primaryKey(),
+    beneficiaryId: integer('beneficiary_id')
+      .references(() => beneficiaries.id, { onDelete: 'cascade' })
+      .notNull(),
+    programId: integer('program_id').references(() => programs.id),
+    eventType: text('event_type').notNull(),
+    title: text('title').notNull(),
+    notes: text('notes'),
+    eventDate: text('event_date').notNull(),
+    recordedBy: text('recorded_by').notNull(),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (t) => [
+    index('idx_events_beneficiary_date').on(
+      t.beneficiaryId,
+      t.eventDate,
+      t.id
+    ),
+  ]
+);
 
 export const beneficiariesRelations = relations(beneficiaries, ({ many }) => ({
   enrollments: many(enrollments),
@@ -135,13 +178,16 @@ export const transitionRecommendationsRelations = relations(
   })
 );
 
-export const lifecycleEventsRelations = relations(lifecycleEvents, ({ one }) => ({
-  beneficiary: one(beneficiaries, {
-    fields: [lifecycleEvents.beneficiaryId],
-    references: [beneficiaries.id],
-  }),
-  program: one(programs, {
-    fields: [lifecycleEvents.programId],
-    references: [programs.id],
-  }),
-}));
+export const lifecycleEventsRelations = relations(
+  lifecycleEvents,
+  ({ one }) => ({
+    beneficiary: one(beneficiaries, {
+      fields: [lifecycleEvents.beneficiaryId],
+      references: [beneficiaries.id],
+    }),
+    program: one(programs, {
+      fields: [lifecycleEvents.programId],
+      references: [programs.id],
+    }),
+  })
+);

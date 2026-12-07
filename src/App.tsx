@@ -12,8 +12,10 @@ import { AuthProvider, useAuth } from './contexts/AuthContext.tsx';
 import { apiFetch } from './lib/api.ts';
 import type {
   BeneficiarySummary,
+  PaginatedResponse,
   Program,
   ReportingSummary,
+  TransitionQueueResponse,
   TransitionRecommendation,
 } from './types.ts';
 import { SignInView } from './components/SignInView.tsx';
@@ -42,20 +44,34 @@ const TAB_TITLES: Record<NavTab, string> = {
   programs: 'Programs & Transition Rules',
 };
 
+const PAGE_SIZE = 50;
+
 function Workspace() {
   const { user, loading: authLoading, signOut } = useAuth();
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
 
   const [programs, setPrograms] = useState<Program[]>([]);
   const [beneficiaries, setBeneficiaries] = useState<BeneficiarySummary[]>([]);
+  const [beneficiaryTotal, setBeneficiaryTotal] = useState(0);
+  const [beneficiaryPage, setBeneficiaryPage] = useState(1);
+  const [beneficiaryTotalPages, setBeneficiaryTotalPages] = useState(1);
+
   const [transitions, setTransitions] = useState<TransitionRecommendation[]>(
     []
   );
+  const [transitionTotal, setTransitionTotal] = useState(0);
+  const [transitionPage, setTransitionPage] = useState(1);
+  const [transitionTotalPages, setTransitionTotalPages] = useState(1);
+  const [transitionStatusFilter, setTransitionStatusFilter] =
+    useState('Pending Review');
+  const [pendingCount, setPendingCount] = useState(0);
+
   const [report, setReport] = useState<ReportingSummary | null>(null);
   const [loadingData, setLoadingData] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [stageFilter, setStageFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
   const [districtFilter, setDistrictFilter] = useState('All');
@@ -67,29 +83,56 @@ function Workspace() {
 
   const [avatarErr, setAvatarErr] = useState(false);
 
+  // Debounce live search input so typing doesn't spam queries
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+      setBeneficiaryPage(1);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const fetchAllData = useCallback(async () => {
     if (!user) return;
     setLoadingData(true);
     setDataError(null);
     try {
-      const params = new URLSearchParams();
-      if (search.trim()) params.set('search', search.trim());
-      if (stageFilter !== 'All') params.set('stage', stageFilter);
-      if (statusFilter !== 'All') params.set('status', statusFilter);
-      if (districtFilter !== 'All') params.set('district', districtFilter);
+      const benParams = new URLSearchParams();
+      if (debouncedSearch.trim()) benParams.set('search', debouncedSearch.trim());
+      if (stageFilter !== 'All') benParams.set('stage', stageFilter);
+      if (statusFilter !== 'All') benParams.set('status', statusFilter);
+      if (districtFilter !== 'All') benParams.set('district', districtFilter);
+      benParams.set('page', String(beneficiaryPage));
+      benParams.set('pageSize', String(PAGE_SIZE));
+
+      const transParams = new URLSearchParams();
+      if (transitionStatusFilter !== 'All') {
+        transParams.set('status', transitionStatusFilter);
+      }
+      transParams.set('page', String(transitionPage));
+      transParams.set('pageSize', String(PAGE_SIZE));
 
       const [progData, benData, transData, repData] = await Promise.all([
         apiFetch<Program[]>('/api/programs'),
-        apiFetch<BeneficiarySummary[]>(
-          `/api/beneficiaries?${params.toString()}`
+        apiFetch<PaginatedResponse<BeneficiarySummary>>(
+          `/api/beneficiaries?${benParams.toString()}`
         ),
-        apiFetch<TransitionRecommendation[]>('/api/transitions'),
+        apiFetch<TransitionQueueResponse>(
+          `/api/transitions?${transParams.toString()}`
+        ),
         apiFetch<ReportingSummary>('/api/reports/summary'),
       ]);
 
       setPrograms(progData);
-      setBeneficiaries(benData);
-      setTransitions(transData);
+      setBeneficiaries(benData.items);
+      setBeneficiaryTotal(benData.total);
+      setBeneficiaryTotalPages(benData.totalPages);
+
+      setTransitions(transData.items);
+      setTransitionTotal(transData.total);
+      setTransitionTotalPages(transData.totalPages);
+      setPendingCount(transData.pendingCount);
+
       setReport(repData);
     } catch (err: unknown) {
       setDataError(
@@ -98,7 +141,16 @@ function Workspace() {
     } finally {
       setLoadingData(false);
     }
-  }, [user, search, stageFilter, statusFilter, districtFilter]);
+  }, [
+    user,
+    debouncedSearch,
+    stageFilter,
+    statusFilter,
+    districtFilter,
+    beneficiaryPage,
+    transitionStatusFilter,
+    transitionPage,
+  ]);
 
   useEffect(() => {
     if (user) {
@@ -124,10 +176,6 @@ function Workspace() {
       </>
     );
   }
-
-  const pendingCount = transitions.filter(
-    (t) => t.status === 'Pending Review'
-  ).length;
 
   const navItems: Array<{
     id: NavTab;
@@ -179,7 +227,6 @@ function Workspace() {
       {/* Top Navigation Bar (Desktop & Mobile) */}
       <header className="bg-[#092E26] text-white border-b border-emerald-950/60 sticky top-0 z-40 no-print">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4 lg:gap-8">
-          {/* Zone 1: Brand Wordmark */}
           <button
             type="button"
             onClick={() => setActiveTab('overview')}
@@ -195,7 +242,6 @@ function Workspace() {
             </span>
           </button>
 
-          {/* Zone 2: Desktop Top Navigation Links with Top Active Border */}
           <nav
             className="hidden lg:flex items-stretch h-full gap-1"
             aria-label="Primary navigation"
@@ -226,7 +272,6 @@ function Workspace() {
             })}
           </nav>
 
-          {/* Zone 3: Actions & Coordinator Profile */}
           <div className="flex items-center gap-2.5 shrink-0">
             <div className="hidden sm:block">
               <PWAInstallButton variant="sidebar" />
@@ -263,7 +308,7 @@ function Workspace() {
           </div>
         </div>
 
-        {/* Mobile & Tablet Top Navigation Strip (Border on Top) */}
+        {/* Mobile & Tablet Top Navigation Strip */}
         <nav
           aria-label="Mobile navigation"
           className="lg:hidden border-t border-emerald-800/70 bg-[#0B372D] grid grid-cols-5"
@@ -292,7 +337,6 @@ function Workspace() {
         </nav>
       </header>
 
-      {/* Main Content Area */}
       <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5 no-print">
           <div className="flex items-center gap-2 text-sm">
@@ -345,6 +389,10 @@ function Workspace() {
         {activeTab === 'beneficiaries' && (
           <BeneficiariesView
             beneficiaries={beneficiaries}
+            total={beneficiaryTotal}
+            page={beneficiaryPage}
+            pageSize={PAGE_SIZE}
+            totalPages={beneficiaryTotalPages}
             programs={programs}
             districts={report?.districts || []}
             search={search}
@@ -353,9 +401,19 @@ function Workspace() {
             districtFilter={districtFilter}
             loading={loadingData}
             onSearchChange={setSearch}
-            onStageFilterChange={setStageFilter}
-            onStatusFilterChange={setStatusFilter}
-            onDistrictFilterChange={setDistrictFilter}
+            onStageFilterChange={(val) => {
+              setStageFilter(val);
+              setBeneficiaryPage(1);
+            }}
+            onStatusFilterChange={(val) => {
+              setStatusFilter(val);
+              setBeneficiaryPage(1);
+            }}
+            onDistrictFilterChange={(val) => {
+              setDistrictFilter(val);
+              setBeneficiaryPage(1);
+            }}
+            onPageChange={setBeneficiaryPage}
             onSelectBeneficiary={(id) => setSelectedBeneficiaryId(id)}
             onOpenRegister={() => setShowRegister(true)}
           />
@@ -364,15 +422,23 @@ function Workspace() {
         {activeTab === 'transitions' && (
           <TransitionsView
             transitions={transitions}
+            total={transitionTotal}
+            page={transitionPage}
+            pageSize={PAGE_SIZE}
+            totalPages={transitionTotalPages}
+            statusFilter={transitionStatusFilter}
             loading={loadingData}
+            onStatusFilterChange={(st) => {
+              setTransitionStatusFilter(st);
+              setTransitionPage(1);
+            }}
+            onPageChange={setTransitionPage}
             onRefresh={fetchAllData}
             onSelectBeneficiary={(id) => setSelectedBeneficiaryId(id)}
           />
         )}
 
-        {activeTab === 'reports' && (
-          <ReportsView programs={programs} beneficiaries={beneficiaries} />
-        )}
+        {activeTab === 'reports' && <ReportsView programs={programs} />}
 
         {activeTab === 'programs' && <ProgramsView programs={programs} />}
       </main>

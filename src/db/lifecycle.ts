@@ -1,4 +1,13 @@
-import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { db } from './index.ts';
 import {
   beneficiaries,
@@ -52,6 +61,40 @@ function calculateAge(dob: string): number {
   return age;
 }
 
+function buildBeneficiaryConditions(filters: {
+  search?: string;
+  stage?: string;
+  status?: string;
+  district?: string;
+}) {
+  const conditions = [];
+
+  if (filters.search && filters.search.trim()) {
+    const q = `%${filters.search.trim()}%`;
+    conditions.push(
+      or(
+        ilike(beneficiaries.fullName, q),
+        ilike(beneficiaries.nirmaanId, q),
+        ilike(beneficiaries.district, q)
+      )
+    );
+  }
+
+  if (filters.stage && filters.stage !== 'All') {
+    conditions.push(eq(beneficiaries.currentStage, filters.stage));
+  }
+
+  if (filters.status && filters.status !== 'All') {
+    conditions.push(eq(beneficiaries.status, filters.status));
+  }
+
+  if (filters.district && filters.district !== 'All') {
+    conditions.push(eq(beneficiaries.district, filters.district));
+  }
+
+  return conditions;
+}
+
 export async function listPrograms() {
   try {
     return await db.select().from(programs).orderBy(programs.stageOrder);
@@ -66,46 +109,54 @@ export async function listBeneficiaries(filters: {
   stage?: string;
   status?: string;
   district?: string;
+  page?: number;
+  pageSize?: number;
 }) {
   try {
-    const conditions = [];
+    const page = Math.max(1, filters.page || 1);
+    const pageSize = Math.min(100, Math.max(1, filters.pageSize || 50));
+    const offset = (page - 1) * pageSize;
 
-    if (filters.search && filters.search.trim()) {
-      const q = `%${filters.search.trim()}%`;
-      conditions.push(
-        or(
-          ilike(beneficiaries.fullName, q),
-          ilike(beneficiaries.nirmaanId, q),
-          ilike(beneficiaries.district, q)
-        )
-      );
+    const conditions = buildBeneficiaryConditions(filters);
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [{ total }] = whereClause
+      ? await db
+          .select({ total: sql<number>`count(*)::int` })
+          .from(beneficiaries)
+          .where(whereClause)
+      : await db
+          .select({ total: sql<number>`count(*)::int` })
+          .from(beneficiaries);
+
+    const rows = whereClause
+      ? await db
+          .select()
+          .from(beneficiaries)
+          .where(whereClause)
+          .orderBy(desc(beneficiaries.updatedAt), desc(beneficiaries.id))
+          .limit(pageSize)
+          .offset(offset)
+      : await db
+          .select()
+          .from(beneficiaries)
+          .orderBy(desc(beneficiaries.updatedAt), desc(beneficiaries.id))
+          .limit(pageSize)
+          .offset(offset);
+
+    if (rows.length === 0) {
+      return {
+        items: [],
+        total,
+        page,
+        pageSize,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      };
     }
 
-    if (filters.stage && filters.stage !== 'All') {
-      conditions.push(eq(beneficiaries.currentStage, filters.stage));
-    }
+    const pageIds = rows.map((r) => r.id);
 
-    if (filters.status && filters.status !== 'All') {
-      conditions.push(eq(beneficiaries.status, filters.status));
-    }
-
-    if (filters.district && filters.district !== 'All') {
-      conditions.push(eq(beneficiaries.district, filters.district));
-    }
-
-    const rows =
-      conditions.length > 0
-        ? await db
-            .select()
-            .from(beneficiaries)
-            .where(and(...conditions))
-            .orderBy(desc(beneficiaries.updatedAt), beneficiaries.id)
-        : await db
-            .select()
-            .from(beneficiaries)
-            .orderBy(desc(beneficiaries.updatedAt), beneficiaries.id);
-
-    const allEnrollments = await db
+    const pageEnrollments = await db
       .select({
         id: enrollments.id,
         beneficiaryId: enrollments.beneficiaryId,
@@ -124,28 +175,47 @@ export async function listBeneficiaries(filters: {
       })
       .from(enrollments)
       .innerJoin(programs, eq(enrollments.programId, programs.id))
+      .where(inArray(enrollments.beneficiaryId, pageIds))
       .orderBy(programs.stageOrder, enrollments.enrolledDate);
 
-    const pendingTransitions = await db
+    const pendingCounts = await db
       .select({
-        id: transitionRecommendations.id,
         beneficiaryId: transitionRecommendations.beneficiaryId,
-        toProgramName: programs.name,
-        status: transitionRecommendations.status,
-        priority: transitionRecommendations.priority,
+        count: sql<number>`count(*)::int`,
       })
       .from(transitionRecommendations)
-      .innerJoin(programs, eq(transitionRecommendations.toProgramId, programs.id))
-      .where(eq(transitionRecommendations.status, 'Pending Review'));
+      .where(
+        and(
+          inArray(transitionRecommendations.beneficiaryId, pageIds),
+          eq(transitionRecommendations.status, 'Pending Review')
+        )
+      )
+      .groupBy(transitionRecommendations.beneficiaryId);
 
-    return rows.map((b) => ({
-      ...b,
-      age: calculateAge(b.dateOfBirth),
-      enrollments: allEnrollments.filter((e) => e.beneficiaryId === b.id),
-      pendingTransitionCount: pendingTransitions.filter(
-        (t) => t.beneficiaryId === b.id
-      ).length,
-    }));
+    const enrollmentsByBeneficiary = new Map<number, typeof pageEnrollments>();
+    for (const enr of pageEnrollments) {
+      const list = enrollmentsByBeneficiary.get(enr.beneficiaryId) || [];
+      list.push(enr);
+      enrollmentsByBeneficiary.set(enr.beneficiaryId, list);
+    }
+
+    const pendingMap = new Map<number, number>();
+    for (const row of pendingCounts) {
+      pendingMap.set(row.beneficiaryId, row.count);
+    }
+
+    return {
+      items: rows.map((b) => ({
+        ...b,
+        age: calculateAge(b.dateOfBirth),
+        enrollments: enrollmentsByBeneficiary.get(b.id) || [],
+        pendingTransitionCount: pendingMap.get(b.id) || 0,
+      })),
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    };
   } catch (error) {
     console.error('Database query failed (listBeneficiaries):', error);
     throw new Error('Failed to load beneficiary records.', { cause: error });
@@ -243,11 +313,11 @@ export async function createBeneficiaryWithEnrollment(
       throw new Error('Selected program does not exist.');
     }
 
-    const [{ count }] = await db
-      .select({ count: sql<number>`count(*)::int` })
+    const [{ maxId }] = await db
+      .select({ maxId: sql<number>`coalesce(max(${beneficiaries.id}), 0)::int` })
       .from(beneficiaries);
 
-    const nextSeq = 101 + (count || 0) + Math.floor(Math.random() * 5);
+    const nextSeq = 101 + maxId + 1;
     const nirmaanId = `NRN-${new Date().getFullYear()}-${String(nextSeq).padStart(4, '0')}`;
 
     const [created] = await db
@@ -429,9 +499,8 @@ export async function updateEnrollmentStatus(
     const newBeneficiaryStatus =
       updates.enrollmentStatus === 'Placed'
         ? 'Placed'
-        : updates.enrollmentStatus === 'Exited - Ready for Next'
-        ? 'Transition Ready'
-        : updates.enrollmentStatus === 'Completed'
+        : updates.enrollmentStatus === 'Exited - Ready for Next' ||
+          updates.enrollmentStatus === 'Completed'
         ? 'Transition Ready'
         : 'Active';
 
@@ -571,13 +640,141 @@ export async function evaluateBeneficiaryEligibility(beneficiaryId: number) {
 
 export async function runOrganizationWideEligibilityScan() {
   try {
-    const all = await db.select({ id: beneficiaries.id }).from(beneficiaries);
-    let generated = 0;
-    for (const row of all) {
-      const created = await evaluateBeneficiaryEligibility(row.id);
-      generated += created.length;
+    const allPrograms = await db.select().from(programs);
+    const byCode = new Map(allPrograms.map((p) => [p.code, p]));
+    const byId = new Map(allPrograms.map((p) => [p.id, p]));
+
+    const [{ scanned }] = await db
+      .select({ scanned: sql<number>`count(*)::int` })
+      .from(beneficiaries);
+
+    // Bulk query only Completed / Exited enrollments joined with beneficiary metadata
+    const candidateEnrollments = await db
+      .select({
+        beneficiaryId: enrollments.beneficiaryId,
+        programId: enrollments.programId,
+        assessmentScore: enrollments.assessmentScore,
+        dateOfBirth: beneficiaries.dateOfBirth,
+        educationLevel: beneficiaries.educationLevel,
+      })
+      .from(enrollments)
+      .innerJoin(beneficiaries, eq(enrollments.beneficiaryId, beneficiaries.id))
+      .where(
+        or(
+          eq(enrollments.enrollmentStatus, 'Completed'),
+          eq(enrollments.enrollmentStatus, 'Exited - Ready for Next')
+        )
+      );
+
+    // Build O(1) lookup sets of existing enrollments and active recommendations
+    const allEnrolledPairs = await db
+      .select({
+        beneficiaryId: enrollments.beneficiaryId,
+        programId: enrollments.programId,
+      })
+      .from(enrollments);
+
+    const enrolledSet = new Set(
+      allEnrolledPairs.map((r) => `${r.beneficiaryId}:${r.programId}`)
+    );
+
+    const existingRecPairs = await db
+      .select({
+        beneficiaryId: transitionRecommendations.beneficiaryId,
+        toProgramId: transitionRecommendations.toProgramId,
+      })
+      .from(transitionRecommendations)
+      .where(ne(transitionRecommendations.status, 'Dismissed'));
+
+    const recommendedSet = new Set(
+      existingRecPairs.map((r) => `${r.beneficiaryId}:${r.toProgramId}`)
+    );
+
+    const today = new Date().toISOString().slice(0, 10);
+    const newRecs: Array<{
+      beneficiaryId: number;
+      fromProgramId: number;
+      toProgramId: number;
+      eligibilityReason: string;
+      priority: string;
+      status: string;
+    }> = [];
+    const newEvents: Array<{
+      beneficiaryId: number;
+      programId: number;
+      eventType: string;
+      title: string;
+      notes: string;
+      eventDate: string;
+      recordedBy: string;
+    }> = [];
+    const readyBeneficiaryIds = new Set<number>();
+
+    for (const row of candidateEnrollments) {
+      const fromProgram = byId.get(row.programId);
+      if (!fromProgram || !fromProgram.nextProgramCode) continue;
+
+      const age = calculateAge(row.dateOfBirth);
+      let targetCode = fromProgram.nextProgramCode;
+      if (
+        fromProgram.code === 'SCH-ADOPT' &&
+        (age < 17 || row.educationLevel.includes('Grade 10'))
+      ) {
+        targetCode = 'DIG-BRIDGE';
+      }
+
+      const toProgram = byCode.get(targetCode);
+      if (!toProgram) continue;
+      if (age < toProgram.minAge - 1) continue;
+
+      const pairKey = `${row.beneficiaryId}:${toProgram.id}`;
+      if (enrolledSet.has(pairKey) || recommendedSet.has(pairKey)) continue;
+
+      recommendedSet.add(pairKey);
+      readyBeneficiaryIds.add(row.beneficiaryId);
+
+      const reason = `Exited ${fromProgram.name} (${row.educationLevel}, age ${age}, score ${
+        row.assessmentScore ?? 'N/A'
+      }%) — eligible for ${toProgram.name}.`;
+
+      newRecs.push({
+        beneficiaryId: row.beneficiaryId,
+        fromProgramId: fromProgram.id,
+        toProgramId: toProgram.id,
+        eligibilityReason: reason,
+        priority: (row.assessmentScore ?? 0) >= 85 ? 'High' : 'Medium',
+        status: 'Pending Review',
+      });
+
+      newEvents.push({
+        beneficiaryId: row.beneficiaryId,
+        programId: toProgram.id,
+        eventType: 'Transition Triggered',
+        title: `Eligible for ${toProgram.name}`,
+        notes: reason,
+        eventDate: today,
+        recordedBy: 'Eligibility Engine',
+      });
     }
-    return { scanned: all.length, generated };
+
+    const CHUNK = 500;
+    for (let i = 0; i < newRecs.length; i += CHUNK) {
+      await db
+        .insert(transitionRecommendations)
+        .values(newRecs.slice(i, i + CHUNK));
+    }
+    for (let i = 0; i < newEvents.length; i += CHUNK) {
+      await db.insert(lifecycleEvents).values(newEvents.slice(i, i + CHUNK));
+    }
+    const idList = Array.from(readyBeneficiaryIds);
+    for (let i = 0; i < idList.length; i += CHUNK) {
+      await db
+        .update(beneficiaries)
+        .set({ status: 'Transition Ready', updatedAt: new Date() })
+        .where(inArray(beneficiaries.id, idList.slice(i, i + CHUNK)));
+    }
+
+    return { scanned, generated: newRecs.length };
   } catch (error) {
     console.error('Organization eligibility scan failed:', error);
     throw new Error('Failed to scan organization-wide eligibility.', {
@@ -586,12 +783,39 @@ export async function runOrganizationWideEligibilityScan() {
   }
 }
 
-export async function listTransitions(statusFilter?: string) {
+export async function listTransitions(options: {
+  statusFilter?: string;
+  page?: number;
+  pageSize?: number;
+}) {
   try {
+    const page = Math.max(1, options.page || 1);
+    const pageSize = Math.min(100, Math.max(1, options.pageSize || 50));
+    const offset = (page - 1) * pageSize;
+
     const allPrograms = await db.select().from(programs);
     const programMap = new Map(allPrograms.map((p) => [p.id, p]));
 
-    const rows = await db
+    const whereClause =
+      options.statusFilter && options.statusFilter !== 'All'
+        ? eq(transitionRecommendations.status, options.statusFilter)
+        : undefined;
+
+    const [{ total }] = whereClause
+      ? await db
+          .select({ total: sql<number>`count(*)::int` })
+          .from(transitionRecommendations)
+          .where(whereClause)
+      : await db
+          .select({ total: sql<number>`count(*)::int` })
+          .from(transitionRecommendations);
+
+    const [{ pendingCount }] = await db
+      .select({ pendingCount: sql<number>`count(*)::int` })
+      .from(transitionRecommendations)
+      .where(eq(transitionRecommendations.status, 'Pending Review'));
+
+    const baseQuery = db
       .select({
         id: transitionRecommendations.id,
         beneficiaryId: transitionRecommendations.beneficiaryId,
@@ -613,21 +837,33 @@ export async function listTransitions(statusFilter?: string) {
       .innerJoin(
         beneficiaries,
         eq(transitionRecommendations.beneficiaryId, beneficiaries.id)
-      )
-      .orderBy(desc(transitionRecommendations.createdAt));
+      );
 
-    const filtered =
-      statusFilter && statusFilter !== 'All'
-        ? rows.filter((r) => r.status === statusFilter)
-        : rows;
+    const rows = whereClause
+      ? await baseQuery
+          .where(whereClause)
+          .orderBy(desc(transitionRecommendations.createdAt), desc(transitionRecommendations.id))
+          .limit(pageSize)
+          .offset(offset)
+      : await baseQuery
+          .orderBy(desc(transitionRecommendations.createdAt), desc(transitionRecommendations.id))
+          .limit(pageSize)
+          .offset(offset);
 
-    return filtered.map((r) => ({
-      ...r,
-      age: calculateAge(r.dateOfBirth),
-      fromProgramName: programMap.get(r.fromProgramId)?.name || 'Unknown',
-      toProgramName: programMap.get(r.toProgramId)?.name || 'Unknown',
-      toProgramCode: programMap.get(r.toProgramId)?.code || '',
-    }));
+    return {
+      items: rows.map((r) => ({
+        ...r,
+        age: calculateAge(r.dateOfBirth),
+        fromProgramName: programMap.get(r.fromProgramId)?.name || 'Unknown',
+        toProgramName: programMap.get(r.toProgramId)?.name || 'Unknown',
+        toProgramCode: programMap.get(r.toProgramId)?.code || '',
+      })),
+      total,
+      pendingCount,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    };
   } catch (error) {
     console.error('Database query failed (listTransitions):', error);
     throw new Error('Failed to load transition queue.', { cause: error });
@@ -710,8 +946,8 @@ export async function processTransitionAction(
       return updated;
     }
 
-    // action === 'enroll'
-    const cohort = payload.cohort?.trim() || `${new Date().getFullYear()} Q4 Cohort`;
+    const cohort =
+      payload.cohort?.trim() || `${new Date().getFullYear()} Q4 Cohort`;
     const centerName =
       payload.centerName?.trim() || `Nirmaan ${person.district} Center`;
 
@@ -798,137 +1034,191 @@ export async function getReportingSummary(filters: {
   stage?: string;
 }) {
   try {
-    const allBeneficiaries = await db.select().from(beneficiaries);
-    const allPrograms = await db
-      .select()
-      .from(programs)
-      .orderBy(programs.stageOrder);
-    const allEnrollments = await db.select().from(enrollments);
-    const allTransitions = await db.select().from(transitionRecommendations);
-
-    const filteredBeneficiaries = allBeneficiaries.filter((b) => {
-      if (filters.district && filters.district !== 'All' && b.district !== filters.district)
-        return false;
-      if (filters.stage && filters.stage !== 'All' && b.currentStage !== filters.stage)
-        return false;
-      return true;
+    const conditions = buildBeneficiaryConditions({
+      district: filters.district,
+      stage: filters.stage,
     });
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
-    const beneficiaryIds = new Set(filteredBeneficiaries.map((b) => b.id));
-    const filteredEnrollments = allEnrollments.filter((e) =>
-      beneficiaryIds.has(e.beneficiaryId)
-    );
+    // 1. SQL KPI aggregation on beneficiaries
+    const kpiQuery = db
+      .select({
+        totalBeneficiaries: sql<number>`count(*)::int`,
+        transitionReady: sql<number>`count(*) filter (where ${beneficiaries.status} = 'Transition Ready')::int`,
+        placedBeneficiaries: sql<number>`count(*) filter (where ${beneficiaries.status} = 'Placed')::int`,
+      })
+      .from(beneficiaries);
 
-    const enrollmentCountsByBeneficiary = new Map<number, number>();
-    for (const e of filteredEnrollments) {
-      enrollmentCountsByBeneficiary.set(
-        e.beneficiaryId,
-        (enrollmentCountsByBeneficiary.get(e.beneficiaryId) || 0) + 1
+    const [kpiRow] = whereClause
+      ? await kpiQuery.where(whereClause)
+      : await kpiQuery;
+
+    // 2. SQL GROUP BY aggregation for multi-program beneficiaries (2+ enrollments)
+    const multiProgramQuery = db
+      .select({
+        beneficiaryId: enrollments.beneficiaryId,
+      })
+      .from(enrollments)
+      .innerJoin(beneficiaries, eq(enrollments.beneficiaryId, beneficiaries.id));
+
+    const multiRows = whereClause
+      ? await multiProgramQuery
+          .where(whereClause)
+          .groupBy(enrollments.beneficiaryId)
+          .having(sql`count(*) >= 2`)
+      : await multiProgramQuery
+          .groupBy(enrollments.beneficiaryId)
+          .having(sql`count(*) >= 2`);
+
+    // 3. SQL aggregation on transition_recommendations within filtered beneficiary scope
+    const transitionAggQuery = db
+      .select({
+        pendingReviews: sql<number>`count(*) filter (where ${transitionRecommendations.status} = 'Pending Review')::int`,
+        completedTransitions: sql<number>`count(*) filter (where ${transitionRecommendations.status} = 'Enrolled')::int`,
+      })
+      .from(transitionRecommendations)
+      .innerJoin(
+        beneficiaries,
+        eq(transitionRecommendations.beneficiaryId, beneficiaries.id)
       );
-    }
 
-    const multiProgramCount = Array.from(
-      enrollmentCountsByBeneficiary.values()
-    ).filter((c) => c >= 2).length;
+    const [transAgg] = whereClause
+      ? await transitionAggQuery.where(whereClause)
+      : await transitionAggQuery;
 
-    const programBreakdown = allPrograms.map((p) => {
-      const pEnrollments = filteredEnrollments.filter((e) => e.programId === p.id);
-      const active = pEnrollments.filter(
-        (e) => e.enrollmentStatus === 'Active'
-      ).length;
-      const completed = pEnrollments.filter(
-        (e) =>
-          e.enrollmentStatus === 'Completed' ||
-          e.enrollmentStatus === 'Exited - Ready for Next' ||
-          e.enrollmentStatus === 'Placed'
-      ).length;
-      const placed = pEnrollments.filter(
-        (e) => e.enrollmentStatus === 'Placed'
-      ).length;
-      const avgScoreRows = pEnrollments.filter((e) => e.assessmentScore !== null);
-      const avgScore =
-        avgScoreRows.length > 0
-          ? Math.round(
-              avgScoreRows.reduce((s, r) => s + (r.assessmentScore || 0), 0) /
-                avgScoreRows.length
-            )
-          : 0;
+    // 4. SQL GROUP BY program breakdown
+    const scopedJoinCondition = whereClause
+      ? and(eq(enrollments.beneficiaryId, beneficiaries.id), whereClause)
+      : eq(enrollments.beneficiaryId, beneficiaries.id);
 
-      return {
-        programId: p.id,
-        code: p.code,
-        name: p.name,
-        category: p.category,
-        stageOrder: p.stageOrder,
-        totalEnrollments: pEnrollments.length,
-        active,
-        completed,
-        placed,
-        avgScore,
-      };
-    });
+    const programBreakdown = await db
+      .select({
+        programId: programs.id,
+        code: programs.code,
+        name: programs.name,
+        category: programs.category,
+        stageOrder: programs.stageOrder,
+        totalEnrollments: sql<number>`count(${beneficiaries.id})::int`,
+        active: sql<number>`count(${beneficiaries.id}) filter (where ${enrollments.enrollmentStatus} = 'Active')::int`,
+        completed: sql<number>`count(${beneficiaries.id}) filter (where ${enrollments.enrollmentStatus} in ('Completed', 'Exited - Ready for Next', 'Placed'))::int`,
+        placed: sql<number>`count(${beneficiaries.id}) filter (where ${enrollments.enrollmentStatus} = 'Placed')::int`,
+        avgScore: sql<number>`coalesce(round(avg(${enrollments.assessmentScore}) filter (where ${beneficiaries.id} is not null))::int, 0)`,
+      })
+      .from(programs)
+      .leftJoin(enrollments, eq(programs.id, enrollments.programId))
+      .leftJoin(beneficiaries, scopedJoinCondition)
+      .groupBy(programs.id)
+      .orderBy(programs.stageOrder);
 
-    const districtMap = new Map<
-      string,
-      {
-        district: string;
-        state: string;
-        total: number;
-        active: number;
-        transitionReady: number;
-        placed: number;
-        needsFollowUp: number;
-      }
-    >();
+    // 5. SQL GROUP BY district breakdown
+    const districtQuery = db
+      .select({
+        district: beneficiaries.district,
+        state: beneficiaries.state,
+        total: sql<number>`count(*)::int`,
+        active: sql<number>`count(*) filter (where ${beneficiaries.status} = 'Active')::int`,
+        transitionReady: sql<number>`count(*) filter (where ${beneficiaries.status} = 'Transition Ready')::int`,
+        placed: sql<number>`count(*) filter (where ${beneficiaries.status} = 'Placed')::int`,
+        needsFollowUp: sql<number>`count(*) filter (where ${beneficiaries.status} = 'Needs Follow-up')::int`,
+      })
+      .from(beneficiaries);
 
-    for (const b of filteredBeneficiaries) {
-      const entry = districtMap.get(b.district) || {
-        district: b.district,
-        state: b.state,
-        total: 0,
-        active: 0,
-        transitionReady: 0,
-        placed: 0,
-        needsFollowUp: 0,
-      };
-      entry.total += 1;
-      if (b.status === 'Active') entry.active += 1;
-      if (b.status === 'Transition Ready') entry.transitionReady += 1;
-      if (b.status === 'Placed') entry.placed += 1;
-      if (b.status === 'Needs Follow-up') entry.needsFollowUp += 1;
-      districtMap.set(b.district, entry);
-    }
+    const districtBreakdown = whereClause
+      ? await districtQuery
+          .where(whereClause)
+          .groupBy(beneficiaries.district, beneficiaries.state)
+          .orderBy(desc(sql`count(*)`))
+      : await districtQuery
+          .groupBy(beneficiaries.district, beneficiaries.state)
+          .orderBy(desc(sql`count(*)`));
 
-    const pendingTransitions = allTransitions.filter(
-      (t) =>
-        beneficiaryIds.has(t.beneficiaryId) && t.status === 'Pending Review'
-    ).length;
-
-    const enrolledTransitions = allTransitions.filter(
-      (t) => beneficiaryIds.has(t.beneficiaryId) && t.status === 'Enrolled'
-    ).length;
+    // 6. Distinct districts for filter dropdown
+    const districtRows = await db
+      .selectDistinct({ district: beneficiaries.district })
+      .from(beneficiaries)
+      .orderBy(beneficiaries.district);
 
     return {
       kpis: {
-        totalBeneficiaries: filteredBeneficiaries.length,
-        multiProgramBeneficiaries: multiProgramCount,
-        transitionReady: filteredBeneficiaries.filter(
-          (b) => b.status === 'Transition Ready'
-        ).length,
-        placedBeneficiaries: filteredBeneficiaries.filter(
-          (b) => b.status === 'Placed'
-        ).length,
-        pendingReviews: pendingTransitions,
-        completedTransitions: enrolledTransitions,
+        totalBeneficiaries: kpiRow?.totalBeneficiaries || 0,
+        multiProgramBeneficiaries: multiRows.length,
+        transitionReady: kpiRow?.transitionReady || 0,
+        placedBeneficiaries: kpiRow?.placedBeneficiaries || 0,
+        pendingReviews: transAgg?.pendingReviews || 0,
+        completedTransitions: transAgg?.completedTransitions || 0,
       },
       programBreakdown,
-      districtBreakdown: Array.from(districtMap.values()).sort(
-        (a, b) => b.total - a.total
-      ),
-      districts: Array.from(new Set(allBeneficiaries.map((b) => b.district))).sort(),
+      districtBreakdown,
+      districts: districtRows.map((d) => d.district),
     };
   } catch (error) {
     console.error('Database query failed (getReportingSummary):', error);
     throw new Error('Failed to generate impact report.', { cause: error });
+  }
+}
+
+export async function exportBeneficiariesBatch(
+  filters: { district?: string; stage?: string },
+  offset: number,
+  limit: number
+) {
+  try {
+    const conditions = buildBeneficiaryConditions({
+      district: filters.district,
+      stage: filters.stage,
+    });
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const rows = whereClause
+      ? await db
+          .select()
+          .from(beneficiaries)
+          .where(whereClause)
+          .orderBy(beneficiaries.id)
+          .limit(limit)
+          .offset(offset)
+      : await db
+          .select()
+          .from(beneficiaries)
+          .orderBy(beneficiaries.id)
+          .limit(limit)
+          .offset(offset);
+
+    if (rows.length === 0) return [];
+
+    const ids = rows.map((r) => r.id);
+    const batchEnrollments = await db
+      .select({
+        beneficiaryId: enrollments.beneficiaryId,
+        programName: programs.name,
+        stageOrder: programs.stageOrder,
+      })
+      .from(enrollments)
+      .innerJoin(programs, eq(enrollments.programId, programs.id))
+      .where(inArray(enrollments.beneficiaryId, ids))
+      .orderBy(programs.stageOrder, enrollments.enrolledDate);
+
+    const journeyMap = new Map<number, string[]>();
+    for (const enr of batchEnrollments) {
+      const arr = journeyMap.get(enr.beneficiaryId) || [];
+      arr.push(enr.programName);
+      journeyMap.set(enr.beneficiaryId, arr);
+    }
+
+    return rows.map((b) => ({
+      nirmaanId: b.nirmaanId,
+      fullName: b.fullName,
+      age: calculateAge(b.dateOfBirth),
+      gender: b.gender,
+      district: b.district,
+      state: b.state,
+      educationLevel: b.educationLevel,
+      currentStage: b.currentStage,
+      status: b.status,
+      journey: (journeyMap.get(b.id) || [b.currentStage]).join(' -> '),
+    }));
+  } catch (error) {
+    console.error('Database query failed (exportBeneficiariesBatch):', error);
+    throw new Error('Failed to export beneficiary records.', { cause: error });
   }
 }

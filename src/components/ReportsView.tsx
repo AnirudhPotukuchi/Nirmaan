@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Download, Printer } from 'lucide-react';
-import { apiFetch } from '../lib/api.ts';
-import type { BeneficiarySummary, Program, ReportingSummary } from '../types.ts';
+import { apiDownloadCsv, apiFetch } from '../lib/api.ts';
+import type { Program, ReportingSummary } from '../types.ts';
 
 interface ReportsViewProps {
   programs: Program[];
-  beneficiaries: BeneficiarySummary[];
 }
 
-export function ReportsView({ programs, beneficiaries }: ReportsViewProps) {
+export function ReportsView({ programs }: ReportsViewProps) {
   const [districtFilter, setDistrictFilter] = useState('All');
   const [stageFilter, setStageFilter] = useState('All');
   const [report, setReport] = useState<ReportingSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -44,55 +44,22 @@ export function ReportsView({ programs, beneficiaries }: ReportsViewProps) {
     };
   }, [districtFilter, stageFilter]);
 
-  const handleExportCsv = () => {
-    const filteredRows = beneficiaries.filter((b) => {
-      if (districtFilter !== 'All' && b.district !== districtFilter)
-        return false;
-      if (stageFilter !== 'All' && b.currentStage !== stageFilter) return false;
-      return true;
-    });
-
-    const header = [
-      'Nirmaan ID',
-      'Full Name',
-      'Age',
-      'Gender',
-      'District',
-      'State',
-      'Education Level',
-      'Current Stage',
-      'Status',
-      'Program Journey',
-    ];
-    const lines = [
-      header.join(','),
-      ...filteredRows.map((b) =>
-        [
-          b.nirmaanId,
-          `"${b.fullName.replace(/"/g, '""')}"`,
-          b.age,
-          b.gender,
-          `"${b.district}"`,
-          `"${b.state}"`,
-          `"${b.educationLevel}"`,
-          `"${b.currentStage}"`,
-          `"${b.status}"`,
-          `"${b.enrollments.map((e) => e.programName).join(' -> ')}"`,
-        ].join(',')
-      ),
-    ];
-
-    const blob = new Blob([lines.join('\n')], {
-      type: 'text/csv;charset=utf-8;',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `nirmaan-lifecycle-report-${new Date()
-      .toISOString()
-      .slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleExportCsv = async () => {
+    setExporting(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams();
+      if (districtFilter !== 'All') params.set('district', districtFilter);
+      if (stageFilter !== 'All') params.set('stage', stageFilter);
+      await apiDownloadCsv(
+        `/api/reports/export.csv?${params.toString()}`,
+        `nirmaan-lifecycle-report-${new Date().toISOString().slice(0, 10)}.csv`
+      );
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'CSV export failed.');
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -147,11 +114,12 @@ export function ReportsView({ programs, beneficiaries }: ReportsViewProps) {
           </button>
           <button
             type="button"
+            disabled={exporting}
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#092E26] hover:bg-[#0D4035] rounded-lg cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#092E26] hover:bg-[#0D4035] disabled:opacity-50 rounded-lg cursor-pointer whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Export CSV</span>
+            <span>{exporting ? 'Exporting CSV...' : 'Export CSV'}</span>
           </button>
         </div>
       </div>
