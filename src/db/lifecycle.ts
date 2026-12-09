@@ -1594,6 +1594,10 @@ export async function approveBeneficiaryRegistration(
     .update(beneficiaries)
     .set({
       registrationStatus: 'Approved',
+      status:
+        existing.registrationStatus === 'Rejected' && existing.status === 'Rejected'
+          ? 'Active'
+          : existing.status,
       donorName: nextDonorName,
       updatedAt: new Date(),
     })
@@ -1611,6 +1615,71 @@ export async function approveBeneficiaryRegistration(
   });
 
   return updated;
+}
+
+export async function rejectBeneficiaryRegistration(
+  beneficiaryId: number,
+  recordedBy: string,
+  reason?: string | null
+) {
+  const today = new Date().toISOString().slice(0, 10);
+  const trimmedReason = reason?.trim().slice(0, 240) || '';
+
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(beneficiaries)
+      .where(eq(beneficiaries.id, beneficiaryId));
+
+    if (!existing) {
+      throw new Error('Beneficiary not found.');
+    }
+
+    if (existing.registrationStatus === 'Rejected') {
+      throw new Error('Beneficiary registration is already rejected.');
+    }
+
+    const [updated] = await tx
+      .update(beneficiaries)
+      .set({
+        registrationStatus: 'Rejected',
+        status: 'Rejected',
+        firebaseUid: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(beneficiaries.id, beneficiaryId))
+      .returning();
+
+    await tx
+      .update(enrollments)
+      .set({
+        enrollmentStatus: 'Dropped',
+        exitDate: today,
+        outcomeSummary: trimmedReason
+          ? `Registration rejected: ${trimmedReason}`
+          : 'Registration rejected by administrator.',
+      })
+      .where(
+        and(
+          eq(enrollments.beneficiaryId, beneficiaryId),
+          eq(enrollments.enrollmentStatus, 'Active')
+        )
+      );
+
+    await tx.insert(lifecycleEvents).values({
+      beneficiaryId,
+      programId: null,
+      eventType: 'Registration Rejected',
+      title: 'Beneficiary Registration Rejected',
+      notes: trimmedReason
+        ? `Unified Nirmaan ID ${existing.nirmaanId} registration rejected. Reason: ${trimmedReason}`
+        : `Unified Nirmaan ID ${existing.nirmaanId} registration rejected by administrator.`,
+      eventDate: today,
+      recordedBy,
+    });
+
+    return updated;
+  });
 }
 
 export async function getRegistrySummary() {

@@ -28,6 +28,7 @@ export function StatusText({ status }: { status: string }) {
       );
     case 'Needs Follow-up':
     case 'Dropped':
+    case 'Rejected':
       return (
         <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#C81E25] whitespace-nowrap">
           <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

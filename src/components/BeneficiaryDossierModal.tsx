@@ -75,6 +75,9 @@ export function BeneficiaryDossierModal({
   const [savingProfile, setSavingProfile] = useState(false);
   const [approvalDonorName, setApprovalDonorName] = useState('');
   const [approvingReg, setApprovingReg] = useState(false);
+  const [showRejectBox, setShowRejectBox] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejectingReg, setRejectingReg] = useState(false);
 
   const loadDetail = async () => {
     setLoading(true);
@@ -275,6 +278,29 @@ export function BeneficiaryDossierModal({
     }
   };
 
+  const handleRejectRegistration = async () => {
+    setRejectingReg(true);
+    setError(null);
+    try {
+      await apiFetch(`/api/beneficiaries/${beneficiaryId}/reject`, {
+        method: 'POST',
+        body: JSON.stringify({
+          reason: rejectReason.trim(),
+        }),
+      });
+      setShowRejectBox(false);
+      setRejectReason('');
+      await loadDetail();
+      onUpdated();
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to reject registration.'
+      );
+    } finally {
+      setRejectingReg(false);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-950/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
@@ -305,6 +331,11 @@ export function BeneficiaryDossierModal({
                 {detail.registrationStatus === 'Pending Approval' && (
                   <span className="px-2 py-0.5 text-[11px] font-medium bg-amber-100 text-amber-900 rounded-full">
                     Pending Approval
+                  </span>
+                )}
+                {detail.registrationStatus === 'Rejected' && (
+                  <span className="px-2 py-0.5 text-[11px] font-medium bg-red-100 text-red-800 rounded-full">
+                    Rejected
                   </span>
                 )}
               </div>
@@ -359,6 +390,25 @@ export function BeneficiaryDossierModal({
                     >
                       {editingProfile ? 'Close Edit' : 'Edit Profile'}
                     </button>
+                    {detail.registrationStatus === 'Approved' && (
+                      <button
+                        type="button"
+                        onClick={() => setShowRejectBox((v) => !v)}
+                        className="px-2.5 py-1 text-xs font-medium text-red-700 bg-red-50 border border-red-200 hover:bg-red-100 rounded-md cursor-pointer"
+                      >
+                        {showRejectBox ? 'Cancel Reject' : 'Reject Registration'}
+                      </button>
+                    )}
+                    {detail.registrationStatus === 'Rejected' && (
+                      <button
+                        type="button"
+                        disabled={approvingReg}
+                        onClick={handleApproveRegistration}
+                        className="px-2.5 py-1 text-xs font-semibold text-white bg-[#48A048] hover:bg-[#3B873B] disabled:opacity-50 rounded-md cursor-pointer"
+                      >
+                        {approvingReg ? 'Approving...' : 'Re-Approve Registration'}
+                      </button>
+                    )}
                   </div>
                   {detail.registrationStatus === 'Pending Approval' && (
                     <div className="p-3 rounded-lg bg-amber-50/90 border border-amber-200 flex flex-col sm:flex-row sm:items-end gap-2.5">
@@ -379,14 +429,66 @@ export function BeneficiaryDossierModal({
                           className="w-full px-2.5 py-1.5 text-xs border border-amber-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-[#184078]"
                         />
                       </div>
-                      <button
-                        type="button"
-                        disabled={approvingReg}
-                        onClick={handleApproveRegistration}
-                        className="px-3.5 py-1.5 text-xs font-semibold text-white bg-[#48A048] hover:bg-[#3B873B] disabled:opacity-50 rounded-md cursor-pointer shrink-0"
-                      >
-                        {approvingReg ? 'Approving...' : 'Approve Registration'}
-                      </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={approvingReg || rejectingReg}
+                          onClick={handleApproveRegistration}
+                          className="px-3.5 py-1.5 text-xs font-semibold text-white bg-[#48A048] hover:bg-[#3B873B] disabled:opacity-50 rounded-md cursor-pointer"
+                        >
+                          {approvingReg ? 'Approving...' : 'Approve Registration'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={approvingReg || rejectingReg}
+                          onClick={() => setShowRejectBox((v) => !v)}
+                          className="px-3.5 py-1.5 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-300 disabled:opacity-50 rounded-md cursor-pointer"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {showRejectBox && detail.registrationStatus !== 'Rejected' && (
+                    <div className="p-3 rounded-lg bg-red-50/90 border border-red-200 flex flex-col sm:flex-row sm:items-end gap-2.5">
+                      <div className="flex-1 min-w-[200px]">
+                        <label
+                          htmlFor="reject-registration-reason"
+                          className="block text-[11px] font-semibold text-red-900 mb-1"
+                        >
+                          Rejection Reason (optional — recorded in audit log &amp; timeline)
+                        </label>
+                        <input
+                          id="reject-registration-reason"
+                          type="text"
+                          maxLength={240}
+                          value={rejectReason}
+                          onChange={(e) => setRejectReason(e.target.value)}
+                          placeholder="e.g. Invalid Govt. ID proof or outside program eligibility"
+                          className="w-full px-2.5 py-1.5 text-xs border border-red-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-red-600"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={rejectingReg}
+                          onClick={() => {
+                            setShowRejectBox(false);
+                            setRejectReason('');
+                          }}
+                          className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-md cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={rejectingReg}
+                          onClick={handleRejectRegistration}
+                          className="px-3.5 py-1.5 text-xs font-semibold text-white bg-[#C81E25] hover:bg-[#A6171D] disabled:opacity-50 rounded-md cursor-pointer"
+                        >
+                          {rejectingReg ? 'Rejecting...' : 'Confirm Reject'}
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>

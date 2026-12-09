@@ -24,6 +24,7 @@ import {
   listTransitions,
   logBeneficiaryEvent,
   processTransitionAction,
+  rejectBeneficiaryRegistration,
   runOrganizationWideEligibilityScan,
   updateBeneficiaryProfile,
   updateEnrollmentStatus,
@@ -520,6 +521,41 @@ app.post('/api/beneficiaries/:id/approve', requireAuth, requireAdmin, async (req
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to approve registration.';
     res.status(500).json({ error: message });
+  }
+});
+
+app.post('/api/beneficiaries/:id/reject', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const beneficiaryId = Number(req.params.id);
+    if (!Number.isInteger(beneficiaryId) || beneficiaryId <= 0) {
+      return res.status(400).json({ error: 'Invalid beneficiary ID.' });
+    }
+    const reason =
+      typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 240) : '';
+
+    const updated = await rejectBeneficiaryRegistration(
+      beneficiaryId,
+      req.authUser!.name || req.authUser!.email,
+      reason || null
+    );
+
+    await recordAuditLog({
+      actorUid: req.authUser!.uid,
+      actorEmail: req.authUser!.email,
+      actorRole: req.authUser!.role,
+      action: 'REJECT_BENEFICIARY_REGISTRATION',
+      targetType: 'beneficiary',
+      targetId: String(beneficiaryId),
+      details: `Rejected registration for ${updated.nirmaanId} (${updated.fullName})${
+        reason ? `. Reason: "${reason}"` : ''
+      }.`,
+    });
+
+    res.json(updated);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to reject registration.';
+    const status = message.includes('already rejected') || message.includes('not found') ? 400 : 500;
+    res.status(status).json({ error: message });
   }
 });
 

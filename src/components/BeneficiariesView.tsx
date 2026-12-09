@@ -188,6 +188,11 @@ export function BeneficiariesView({
                           Pending Approval
                         </span>
                       )}
+                      {b.registrationStatus === 'Rejected' && (
+                        <span className="px-1.5 py-0.5 text-[10px] font-medium bg-red-100 text-red-800 rounded">
+                          Rejected
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="text-xs text-slate-600 flex flex-wrap gap-x-2 gap-y-0.5">
@@ -268,6 +273,11 @@ export function BeneficiariesView({
                           {b.registrationStatus === 'Pending Approval' && (
                             <span className="px-1.5 py-0.5 text-[10px] font-medium bg-amber-100 text-amber-900 rounded">
                               Pending Approval
+                            </span>
+                          )}
+                          {b.registrationStatus === 'Rejected' && (
+                            <span className="px-1.5 py-0.5 text-[10px] font-medium bg-red-100 text-red-800 rounded">
+                              Rejected
                             </span>
                           )}
                         </div>
