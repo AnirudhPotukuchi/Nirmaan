@@ -93,9 +93,9 @@ export function TransitionsView({
 
   return (
     <div className="space-y-4">
-      <div className="bg-white/95 border border-[#D0DCEB] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+      <div className="bg-white/95 border border-[#D0DCEB] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
         <div
-          className="flex items-center gap-1 p-1 bg-[#E6EEF8] rounded-lg overflow-x-auto"
+          className="flex items-center gap-1 p-1 bg-[#E6EEF8] rounded-lg overflow-x-auto no-scrollbar max-w-full"
           role="tablist"
           aria-label="Filter transition queue"
         >
@@ -104,7 +104,7 @@ export function TransitionsView({
               key={st}
               type="button"
               onClick={() => onStatusFilterChange(st)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3 py-1.5 min-h-[34px] text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 statusFilter === st
                   ? 'bg-white text-[#184078] shadow-xs'
                   : 'text-[#2F496B] hover:text-[#184078]'
@@ -120,7 +120,7 @@ export function TransitionsView({
             type="button"
             onClick={handleRunScan}
             disabled={scanning}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-[#184078] hover:bg-[#12315C] disabled:opacity-50 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[38px] text-xs font-medium text-white bg-[#184078] hover:bg-[#12315C] disabled:opacity-50 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${scanning ? 'animate-spin' : ''}`}
@@ -197,7 +197,7 @@ export function TransitionsView({
                         <StatusText status={tr.status} />
                       </div>
 
-                      <div className="flex items-center gap-2 text-xs font-medium">
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
                         <span className="text-slate-600">
                           {tr.fromProgramName}
                         </span>

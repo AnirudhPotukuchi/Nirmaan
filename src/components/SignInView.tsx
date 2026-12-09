@@ -243,7 +243,7 @@ export function SignInView() {
             <div className="w-full">
               <h1
                 aria-label="Every beneficiary has a journey. We make every journey count."
-                className="relative w-full min-h-[5.5rem] sm:min-h-[4.8rem] xl:min-h-[5.4rem] whitespace-pre-line font-display italic text-2xl sm:text-[28px] xl:text-[32px] font-semibold text-[#193B65] tracking-tight leading-[1.22]"
+                className="relative w-full min-h-[4.6rem] sm:min-h-[4.8rem] xl:min-h-[5.4rem] whitespace-pre-line font-display italic text-[21px] sm:text-[28px] xl:text-[32px] font-semibold text-[#193B65] tracking-tight leading-[1.22]"
               >
                 {/* Invisible ghost text permanently reserves exact responsive height and width */}
                 <span
@@ -381,14 +381,14 @@ export function SignInView() {
               transition={{ duration: 0.5, delay: 0.34 }}
               className="space-y-2"
             >
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
                 <motion.button
                   type="button"
                   disabled={signingIn}
                   whileHover={signingIn ? undefined : { y: -1 }}
                   whileTap={signingIn ? undefined : { scale: 0.99 }}
                   onClick={handleSignIn}
-                  className="group relative inline-flex items-center justify-center gap-2.5 px-4 py-2.5 min-h-[42px] bg-[#19477F] hover:bg-[#133866] disabled:opacity-65 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold rounded-xl shadow-[0_8px_20px_-6px_rgba(25,71,127,0.45)] hover:shadow-[0_12px_24px_-6px_rgba(25,71,127,0.55)] transition-all cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#19477F]"
+                  className="w-full sm:w-auto group relative inline-flex items-center justify-center gap-2.5 px-4 py-2.5 min-h-[44px] bg-[#19477F] hover:bg-[#133866] disabled:opacity-65 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold rounded-xl shadow-[0_8px_20px_-6px_rgba(25,71,127,0.45)] hover:shadow-[0_12px_24px_-6px_rgba(25,71,127,0.55)] transition-all cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#19477F]"
                 >
                   <span className="w-6 h-6 rounded-md bg-white flex items-center justify-center shrink-0">
                     {signingIn ? (

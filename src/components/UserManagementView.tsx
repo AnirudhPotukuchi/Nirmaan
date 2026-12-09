@@ -452,75 +452,125 @@ export function UserManagementView({
             No registry staff records saved in the registry table yet. Click <strong>Add New Registry</strong> to create one.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-[#D0DCEB] bg-[#EDF3FA] text-[#2F496B] font-medium">
-                  <th className="py-3 px-4">Registry Code</th>
-                  <th className="py-3 px-4">Name &amp; Designation</th>
-                  <th className="py-3 px-4">Email &amp; Phone</th>
-                  <th className="py-3 px-4">District &amp; Center</th>
-                  <th className="py-3 px-4">Login Status</th>
-                  <th className="py-3 px-4">Access</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2EAF4]">
-                {registryMembers.map((rm) => (
-                  <tr key={rm.id} className="hover:bg-[#F2F7FD]">
-                    <td className="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">
-                      {rm.registryCode}
-                    </td>
-                    <td className="py-3 px-4">
-                      <p className="font-semibold text-slate-900">{rm.fullName}</p>
-                      <p className="text-slate-500">
-                        {rm.designation || 'Registry Staff'}
+          <>
+            <div className="md:hidden divide-y divide-[#E2EAF4]">
+              {registryMembers.map((rm) => (
+                <div key={rm.id} className="p-4 space-y-2.5 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-sm text-slate-900">{rm.fullName}</p>
+                      <p className="font-mono text-[11px] text-slate-500">
+                        {rm.registryCode} · {rm.designation || 'Registry Staff'}
                       </p>
-                    </td>
-                    <td className="py-3 px-4">
-                      <p className="text-slate-800">{rm.email}</p>
-                      {rm.phone && (
-                        <p className="font-mono text-slate-500">{rm.phone}</p>
-                      )}
-                    </td>
-                    <td className="py-3 px-4">
-                      <p className="text-slate-800">
-                        {rm.district}, {rm.state}
-                      </p>
-                      <p className="text-slate-500">{rm.centerName}</p>
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      {rm.firebaseUid ? (
-                        <span className="px-2 py-0.5 text-[11px] font-medium bg-[#E3F5E3] text-[#2D6E2D] rounded">
-                          Signed In &amp; Linked
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 text-[11px] font-medium bg-[#FEF3D1] text-[#8C6100] rounded">
-                          Awaiting First Sign-In
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4">
-                      <select
-                        aria-label={`Registry status for ${rm.email}`}
-                        value={rm.status}
-                        disabled={busyRegistryId === rm.id}
-                        onChange={(e) =>
-                          handleRegistryStatusChange(
-                            rm.id,
-                            e.target.value as 'Active' | 'Suspended'
-                          )
-                        }
-                        className="px-2.5 py-1.5 text-xs font-medium border border-[#C2D2E6] rounded-md bg-white text-[#184078]"
-                      >
-                        <option value="Active">Active</option>
-                        <option value="Suspended">Suspended</option>
-                      </select>
-                    </td>
+                    </div>
+                    {rm.firebaseUid ? (
+                      <span className="px-2 py-0.5 text-[10px] font-medium bg-[#E3F5E3] text-[#2D6E2D] rounded shrink-0">
+                        Linked
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 text-[10px] font-medium bg-[#FEF3D1] text-[#8C6100] rounded shrink-0">
+                        Awaiting Sign-In
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-slate-600 space-y-0.5">
+                    <p className="break-all">{rm.email}</p>
+                    {rm.phone && <p className="font-mono">{rm.phone}</p>}
+                    <p>
+                      {rm.district}, {rm.state} · {rm.centerName}
+                    </p>
+                  </div>
+                  <div className="pt-1">
+                    <select
+                      aria-label={`Registry status for ${rm.email}`}
+                      value={rm.status}
+                      disabled={busyRegistryId === rm.id}
+                      onChange={(e) =>
+                        handleRegistryStatusChange(
+                          rm.id,
+                          e.target.value as 'Active' | 'Suspended'
+                        )
+                      }
+                      className="w-full px-3 py-2 text-xs font-medium border border-[#C2D2E6] rounded-md bg-white text-[#184078]"
+                    >
+                      <option value="Active">Active</option>
+                      <option value="Suspended">Suspended</option>
+                    </select>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[#D0DCEB] bg-[#EDF3FA] text-[#2F496B] font-medium">
+                    <th className="py-3 px-4">Registry Code</th>
+                    <th className="py-3 px-4">Name &amp; Designation</th>
+                    <th className="py-3 px-4">Email &amp; Phone</th>
+                    <th className="py-3 px-4">District &amp; Center</th>
+                    <th className="py-3 px-4">Login Status</th>
+                    <th className="py-3 px-4">Access</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-[#E2EAF4]">
+                  {registryMembers.map((rm) => (
+                    <tr key={rm.id} className="hover:bg-[#F2F7FD]">
+                      <td className="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">
+                        {rm.registryCode}
+                      </td>
+                      <td className="py-3 px-4">
+                        <p className="font-semibold text-slate-900">{rm.fullName}</p>
+                        <p className="text-slate-500">
+                          {rm.designation || 'Registry Staff'}
+                        </p>
+                      </td>
+                      <td className="py-3 px-4">
+                        <p className="text-slate-800">{rm.email}</p>
+                        {rm.phone && (
+                          <p className="font-mono text-slate-500">{rm.phone}</p>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        <p className="text-slate-800">
+                          {rm.district}, {rm.state}
+                        </p>
+                        <p className="text-slate-500">{rm.centerName}</p>
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        {rm.firebaseUid ? (
+                          <span className="px-2 py-0.5 text-[11px] font-medium bg-[#E3F5E3] text-[#2D6E2D] rounded">
+                            Signed In &amp; Linked
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 text-[11px] font-medium bg-[#FEF3D1] text-[#8C6100] rounded">
+                            Awaiting First Sign-In
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        <select
+                          aria-label={`Registry status for ${rm.email}`}
+                          value={rm.status}
+                          disabled={busyRegistryId === rm.id}
+                          onChange={(e) =>
+                            handleRegistryStatusChange(
+                              rm.id,
+                              e.target.value as 'Active' | 'Suspended'
+                            )
+                          }
+                          className="px-2.5 py-1.5 text-xs font-medium border border-[#C2D2E6] rounded-md bg-white text-[#184078]"
+                        >
+                          <option value="Active">Active</option>
+                          <option value="Suspended">Suspended</option>
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 
@@ -551,138 +601,258 @@ export function UserManagementView({
             ))}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-[#D0DCEB] bg-[#EDF3FA] text-[#2F496B] font-medium">
-                  <th className="py-3 px-4">User Account</th>
-                  <th className="py-3 px-4">Role</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Linked Beneficiary Record</th>
-                  <th className="py-3 px-4">Last Assigned</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2EAF4]">
-                {data.users.map((u) => {
-                  const isSelf = u.uid === currentUserUid;
-                  return (
-                    <tr key={u.uid} className="hover:bg-[#F2F7FD]">
-                      <td className="py-3 px-4">
-                        <p className="font-semibold text-slate-900">
-                          {u.name || u.email}
-                          {isSelf && (
-                            <span className="ml-2 text-[10px] font-mono bg-[#E6F7FD] text-[#184078] border border-[#B3E4F5] px-1.5 py-0.5 rounded">
-                              YOU
-                            </span>
-                          )}
-                        </p>
-                        <p className="text-slate-500">{u.email}</p>
-                      </td>
-                      <td className="py-3 px-4">
-                        <select
-                          aria-label={`Role for ${u.email}`}
-                          value={u.role}
-                          disabled={busyUid === u.uid}
-                          onChange={(e) =>
-                            handleRoleChange(
-                              u.uid,
-                              e.target.value as AppRole,
-                              u.accountStatus
-                            )
-                          }
-                          className="px-2.5 py-1.5 text-xs font-medium border border-[#C2D2E6] rounded-md bg-white text-[#184078]"
-                        >
-                          <option value="ADMIN">ADMIN</option>
-                          <option value="REGISTRY">REGISTRY</option>
-                          <option value="BENEFICIARY">BENEFICIARY</option>
-                        </select>
-                      </td>
-                      <td className="py-3 px-4">
-                        <select
-                          aria-label={`Account status for ${u.email}`}
-                          value={u.accountStatus}
-                          disabled={busyUid === u.uid}
-                          onChange={(e) =>
-                            handleRoleChange(
-                              u.uid,
-                              u.role,
-                              e.target.value as 'Active' | 'Suspended'
-                            )
-                          }
-                          className="px-2.5 py-1.5 text-xs font-medium border border-[#C2D2E6] rounded-md bg-white text-[#184078]"
-                        >
-                          <option value="Active">Active</option>
-                          <option value="Suspended">Suspended</option>
-                        </select>
-                      </td>
-                      <td className="py-3 px-4">
-                        {u.linkedBeneficiary ? (
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-slate-700">
-                              {u.linkedBeneficiary.nirmaanId}
-                            </span>
-                            <span className="text-slate-900 font-medium">
-                              {u.linkedBeneficiary.fullName}
-                            </span>
-                            <button
-                              type="button"
-                              disabled={busyUid === u.uid}
-                              onClick={() =>
-                                handleUnlinkBeneficiary(
-                                  u.uid,
-                                  u.linkedBeneficiary!.id
-                                )
-                              }
-                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] text-red-700 border border-red-200 hover:bg-red-50 rounded cursor-pointer"
-                            >
-                              <Unlink className="w-3 h-3" aria-hidden="true" />
-                              <span>Unlink</span>
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-2">
-                            <select
-                              aria-label={`Select beneficiary to link to ${u.email}`}
-                              value={selectedBeneficiaryByUid[u.uid] || ''}
-                              onChange={(e) =>
-                                setSelectedBeneficiaryByUid((prev) => ({
-                                  ...prev,
-                                  [u.uid]: e.target.value,
-                                }))
-                              }
-                              className="px-2 py-1 text-xs border border-[#C2D2E6] rounded-md bg-white max-w-[220px]"
-                            >
-                              <option value="">Select beneficiary...</option>
-                              {data.unlinkedBeneficiaries.map((b) => (
-                                <option key={b.id} value={b.id}>
-                                  {b.nirmaanId} — {b.fullName} ({b.district})
-                                </option>
-                              ))}
-                            </select>
-                            <button
-                              type="button"
-                              disabled={
-                                busyUid === u.uid ||
-                                !selectedBeneficiaryByUid[u.uid]
-                              }
-                              onClick={() => handleLinkBeneficiary(u.uid)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-white bg-[#184078] hover:bg-[#12315C] disabled:opacity-45 rounded cursor-pointer"
-                            >
-                              <Link2 className="w-3 h-3" aria-hidden="true" />
-                              <span>Link</span>
-                            </button>
-                          </div>
+          <>
+            <div className="md:hidden divide-y divide-[#E2EAF4]">
+              {data.users.map((u) => {
+                const isSelf = u.uid === currentUserUid;
+                return (
+                  <div key={u.uid} className="p-4 space-y-3 text-xs">
+                    <div>
+                      <p className="font-semibold text-sm text-slate-900">
+                        {u.name || u.email}
+                        {isSelf && (
+                          <span className="ml-2 text-[10px] font-mono bg-[#E6F7FD] text-[#184078] border border-[#B3E4F5] px-1.5 py-0.5 rounded">
+                            YOU
+                          </span>
                         )}
-                      </td>
-                      <td className="py-3 px-4 text-slate-500">
-                        {u.roleAssignedBy || 'Default'}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </p>
+                      <p className="text-slate-500 break-all">{u.email}</p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <select
+                        aria-label={`Role for ${u.email}`}
+                        value={u.role}
+                        disabled={busyUid === u.uid}
+                        onChange={(e) =>
+                          handleRoleChange(
+                            u.uid,
+                            e.target.value as AppRole,
+                            u.accountStatus
+                          )
+                        }
+                        className="w-full px-2.5 py-2 text-xs font-medium border border-[#C2D2E6] rounded-md bg-white text-[#184078]"
+                      >
+                        <option value="ADMIN">ADMIN</option>
+                        <option value="REGISTRY">REGISTRY</option>
+                        <option value="BENEFICIARY">BENEFICIARY</option>
+                      </select>
+
+                      <select
+                        aria-label={`Account status for ${u.email}`}
+                        value={u.accountStatus}
+                        disabled={busyUid === u.uid}
+                        onChange={(e) =>
+                          handleRoleChange(
+                            u.uid,
+                            u.role,
+                            e.target.value as 'Active' | 'Suspended'
+                          )
+                        }
+                        className="w-full px-2.5 py-2 text-xs font-medium border border-[#C2D2E6] rounded-md bg-white text-[#184078]"
+                      >
+                        <option value="Active">Active</option>
+                        <option value="Suspended">Suspended</option>
+                      </select>
+                    </div>
+
+                    {u.linkedBeneficiary ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F4F8FC] border border-[#D0DCEB] rounded-lg p-2.5">
+                        <div>
+                          <span className="font-mono text-slate-700 mr-1.5">
+                            {u.linkedBeneficiary.nirmaanId}
+                          </span>
+                          <span className="font-medium text-slate-900">
+                            {u.linkedBeneficiary.fullName}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={busyUid === u.uid}
+                          onClick={() =>
+                            handleUnlinkBeneficiary(
+                              u.uid,
+                              u.linkedBeneficiary!.id
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] text-red-700 border border-red-200 bg-white hover:bg-red-50 rounded cursor-pointer"
+                        >
+                          <Unlink className="w-3 h-3" aria-hidden="true" />
+                          <span>Unlink</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <select
+                          aria-label={`Select beneficiary to link to ${u.email}`}
+                          value={selectedBeneficiaryByUid[u.uid] || ''}
+                          onChange={(e) =>
+                            setSelectedBeneficiaryByUid((prev) => ({
+                              ...prev,
+                              [u.uid]: e.target.value,
+                            }))
+                          }
+                          className="flex-1 min-w-0 px-2.5 py-2 text-xs border border-[#C2D2E6] rounded-md bg-white"
+                        >
+                          <option value="">Select beneficiary...</option>
+                          {data.unlinkedBeneficiaries.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.nirmaanId} — {b.fullName} ({b.district})
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={
+                            busyUid === u.uid ||
+                            !selectedBeneficiaryByUid[u.uid]
+                          }
+                          onClick={() => handleLinkBeneficiary(u.uid)}
+                          className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-white bg-[#184078] hover:bg-[#12315C] disabled:opacity-45 rounded cursor-pointer shrink-0"
+                        >
+                          <Link2 className="w-3 h-3" aria-hidden="true" />
+                          <span>Link</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[#D0DCEB] bg-[#EDF3FA] text-[#2F496B] font-medium">
+                    <th className="py-3 px-4">User Account</th>
+                    <th className="py-3 px-4">Role</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4">Linked Beneficiary Record</th>
+                    <th className="py-3 px-4">Last Assigned</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E2EAF4]">
+                  {data.users.map((u) => {
+                    const isSelf = u.uid === currentUserUid;
+                    return (
+                      <tr key={u.uid} className="hover:bg-[#F2F7FD]">
+                        <td className="py-3 px-4">
+                          <p className="font-semibold text-slate-900">
+                            {u.name || u.email}
+                            {isSelf && (
+                              <span className="ml-2 text-[10px] font-mono bg-[#E6F7FD] text-[#184078] border border-[#B3E4F5] px-1.5 py-0.5 rounded">
+                                YOU
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-slate-500">{u.email}</p>
+                        </td>
+                        <td className="py-3 px-4">
+                          <select
+                            aria-label={`Role for ${u.email}`}
+                            value={u.role}
+                            disabled={busyUid === u.uid}
+                            onChange={(e) =>
+                              handleRoleChange(
+                                u.uid,
+                                e.target.value as AppRole,
+                                u.accountStatus
+                              )
+                            }
+                            className="px-2.5 py-1.5 text-xs font-medium border border-[#C2D2E6] rounded-md bg-white text-[#184078]"
+                          >
+                            <option value="ADMIN">ADMIN</option>
+                            <option value="REGISTRY">REGISTRY</option>
+                            <option value="BENEFICIARY">BENEFICIARY</option>
+                          </select>
+                        </td>
+                        <td className="py-3 px-4">
+                          <select
+                            aria-label={`Account status for ${u.email}`}
+                            value={u.accountStatus}
+                            disabled={busyUid === u.uid}
+                            onChange={(e) =>
+                              handleRoleChange(
+                                u.uid,
+                                u.role,
+                                e.target.value as 'Active' | 'Suspended'
+                              )
+                            }
+                            className="px-2.5 py-1.5 text-xs font-medium border border-[#C2D2E6] rounded-md bg-white text-[#184078]"
+                          >
+                            <option value="Active">Active</option>
+                            <option value="Suspended">Suspended</option>
+                          </select>
+                        </td>
+                        <td className="py-3 px-4">
+                          {u.linkedBeneficiary ? (
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-slate-700">
+                                {u.linkedBeneficiary.nirmaanId}
+                              </span>
+                              <span className="text-slate-900 font-medium">
+                                {u.linkedBeneficiary.fullName}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={busyUid === u.uid}
+                                onClick={() =>
+                                  handleUnlinkBeneficiary(
+                                    u.uid,
+                                    u.linkedBeneficiary!.id
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] text-red-700 border border-red-200 hover:bg-red-50 rounded cursor-pointer"
+                              >
+                                <Unlink className="w-3 h-3" aria-hidden="true" />
+                                <span>Unlink</span>
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2">
+                              <select
+                                aria-label={`Select beneficiary to link to ${u.email}`}
+                                value={selectedBeneficiaryByUid[u.uid] || ''}
+                                onChange={(e) =>
+                                  setSelectedBeneficiaryByUid((prev) => ({
+                                    ...prev,
+                                    [u.uid]: e.target.value,
+                                  }))
+                                }
+                                className="px-2 py-1 text-xs border border-[#C2D2E6] rounded-md bg-white max-w-[220px]"
+                              >
+                                <option value="">Select beneficiary...</option>
+                                {data.unlinkedBeneficiaries.map((b) => (
+                                  <option key={b.id} value={b.id}>
+                                    {b.nirmaanId} — {b.fullName} ({b.district})
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                disabled={
+                                  busyUid === u.uid ||
+                                  !selectedBeneficiaryByUid[u.uid]
+                                }
+                                onClick={() => handleLinkBeneficiary(u.uid)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-white bg-[#184078] hover:bg-[#12315C] disabled:opacity-45 rounded cursor-pointer"
+                              >
+                                <Link2 className="w-3 h-3" aria-hidden="true" />
+                                <span>Link</span>
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-slate-500">
+                          {u.roleAssignedBy || 'Default'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 

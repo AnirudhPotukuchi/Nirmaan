@@ -65,15 +65,15 @@ export function ReportsView({ programs }: ReportsViewProps) {
   return (
     <div className="space-y-6">
       <div className="bg-white/95 border border-[#D0DCEB] rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs no-print">
-        <div className="flex flex-wrap items-center gap-3">
-          <div>
+        <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-3 w-full md:w-auto">
+          <div className="w-full sm:w-auto">
             <label className="block text-xs font-medium text-slate-500 mb-1">
               Filter by District
             </label>
             <select
               value={districtFilter}
               onChange={(e) => setDistrictFilter(e.target.value)}
-              className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white text-slate-800"
+              className="w-full sm:w-auto px-3 py-2 sm:py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white text-slate-800"
             >
               <option value="All">All Districts</option>
               {(report?.districts || []).map((d) => (
@@ -84,14 +84,14 @@ export function ReportsView({ programs }: ReportsViewProps) {
             </select>
           </div>
 
-          <div>
+          <div className="w-full sm:w-auto">
             <label className="block text-xs font-medium text-slate-500 mb-1">
               Filter by Current Stage
             </label>
             <select
               value={stageFilter}
               onChange={(e) => setStageFilter(e.target.value)}
-              className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white text-slate-800"
+              className="w-full sm:w-auto px-3 py-2 sm:py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white text-slate-800"
             >
               <option value="All">All Stages</option>
               {programs.map((p) => (
@@ -103,11 +103,11 @@ export function ReportsView({ programs }: ReportsViewProps) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2.5 shrink-0 w-full md:w-auto">
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 border border-slate-300 hover:bg-slate-50 rounded-lg cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 border border-slate-300 hover:bg-slate-50 rounded-lg cursor-pointer whitespace-nowrap"
           >
             <Printer className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Print Report</span>
@@ -116,7 +116,7 @@ export function ReportsView({ programs }: ReportsViewProps) {
             type="button"
             disabled={exporting}
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#184078] hover:bg-[#12315C] disabled:opacity-50 rounded-lg cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#184078] hover:bg-[#12315C] disabled:opacity-50 rounded-lg cursor-pointer whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{exporting ? 'Exporting CSV...' : 'Export CSV'}</span>
@@ -175,7 +175,35 @@ export function ReportsView({ programs }: ReportsViewProps) {
                 Live PostgreSQL aggregation across Nirmaan program enrollments
               </p>
             </div>
-            <div className="overflow-x-auto">
+            <div className="md:hidden divide-y divide-[#E2EAF4]">
+              {report.programBreakdown.map((row) => (
+                <div key={row.programId} className="p-4 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-900">
+                      0{row.stageOrder}. {row.name}
+                    </span>
+                    <span className="text-slate-500">{row.category}</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 font-mono tabular-nums text-[11px] bg-[#F4F8FC] rounded-lg p-2.5">
+                    <div>
+                      <p className="text-slate-500 font-sans">Total</p>
+                      <p className="font-semibold text-slate-900">{row.totalEnrollments}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500 font-sans">Active / Done</p>
+                      <p className="font-semibold text-slate-800">{row.active} / {row.completed}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500 font-sans">Placed / Avg</p>
+                      <p className="font-semibold text-[#3B873B]">
+                        {row.placed} ({row.avgScore > 0 ? `${row.avgScore}%` : '—'})
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 text-xs font-medium text-slate-500 bg-slate-50/70">
@@ -229,7 +257,39 @@ export function ReportsView({ programs }: ReportsViewProps) {
                 Regional distribution of beneficiaries and transition readiness
               </p>
             </div>
-            <div className="overflow-x-auto">
+            <div className="md:hidden divide-y divide-[#E2EAF4]">
+              {report.districtBreakdown.map((d) => (
+                <div key={d.district} className="p-4 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-900">
+                      {d.district}, {d.state}
+                    </span>
+                    <span className="font-mono font-semibold text-[#184078] tabular-nums">
+                      {d.total} total
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2 font-mono tabular-nums text-[11px] bg-[#F4F8FC] rounded-lg p-2.5">
+                    <div>
+                      <p className="text-slate-500 font-sans">Active</p>
+                      <p className="font-semibold text-slate-800">{d.active}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500 font-sans">Ready</p>
+                      <p className="font-semibold text-[#B37A00]">{d.transitionReady}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500 font-sans">Placed</p>
+                      <p className="font-semibold text-[#3B873B]">{d.placed}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500 font-sans">Follow-up</p>
+                      <p className="font-semibold text-[#C81E25]">{d.needsFollowUp}</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-[#D0DCEB] text-xs font-medium text-[#2F496B] bg-[#EDF3FA]">

@@ -149,11 +149,11 @@ export function OverviewView({
                 STAGE_BAR_COLORS[index % STAGE_BAR_COLORS.length];
               return (
                 <div key={prog.programId} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 text-xs">
                     <span className="font-medium text-slate-900">
                       0{prog.stageOrder}. {prog.name}
                     </span>
-                    <span className="font-mono text-slate-600 tabular-nums">
+                    <span className="font-mono text-[11px] sm:text-xs text-slate-600 tabular-nums">
                       {prog.totalEnrollments} total · {prog.active} active ·{' '}
                       {prog.completed} completed
                     </span>
@@ -197,56 +197,90 @@ export function OverviewView({
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#D0DCEB] text-xs font-medium text-[#2F496B] bg-[#EDF3FA]">
-                    <th className="py-2.5 px-4">Beneficiary</th>
-                    <th className="py-2.5 px-4">Eligible Pathway</th>
-                    <th className="py-2.5 px-4">State</th>
-                    <th className="py-2.5 px-4 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2EAF4] text-sm">
-                  {pendingTransitions.slice(0, 5).map((tr) => (
-                    <tr
-                      key={tr.id}
-                      className="hover:bg-[#F2F7FD] transition-colors"
-                    >
-                      <td className="py-2.5 px-4">
-                        <p className="font-medium text-slate-900 text-xs">
-                          {tr.fullName}
-                        </p>
-                        <p className="font-mono text-xs text-slate-500 tabular-nums">
-                          {tr.nirmaanId} · {tr.district}
-                        </p>
-                      </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-700">
-                        <span className="text-slate-500">
-                          {tr.fromProgramName}
-                        </span>
-                        <span className="mx-1.5 text-slate-400">→</span>
+            <>
+              <div className="md:hidden divide-y divide-[#E2EAF4]">
+                {pendingTransitions.slice(0, 5).map((tr) => (
+                  <button
+                    key={tr.id}
+                    type="button"
+                    onClick={() => onSelectBeneficiary(tr.beneficiaryId)}
+                    className="w-full text-left p-4 hover:bg-[#F2F7FD] transition-colors space-y-1.5 cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-slate-900 text-sm">
+                        {tr.fullName}
+                      </span>
+                      <StatusText status={tr.status} />
+                    </div>
+                    <p className="font-mono text-[11px] text-slate-500 tabular-nums">
+                      {tr.nirmaanId} · {tr.district}
+                    </p>
+                    <div className="flex items-center justify-between gap-2 text-xs pt-0.5">
+                      <span className="text-slate-600">
+                        {tr.fromProgramName} →{' '}
                         <span className="font-medium text-[#184078]">
                           {tr.toProgramName}
                         </span>
-                      </td>
-                      <td className="py-2.5 px-4">
-                        <StatusText status={tr.status} />
-                      </td>
-                      <td className="py-2.5 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => onSelectBeneficiary(tr.beneficiaryId)}
-                          className="text-xs font-medium text-[#184078] hover:text-[#10B0E0] cursor-pointer whitespace-nowrap"
-                        >
-                          Review
-                        </button>
-                      </td>
+                      </span>
+                      <span className="font-medium text-[#184078] shrink-0">
+                        Review
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#D0DCEB] text-xs font-medium text-[#2F496B] bg-[#EDF3FA]">
+                      <th className="py-2.5 px-4">Beneficiary</th>
+                      <th className="py-2.5 px-4">Eligible Pathway</th>
+                      <th className="py-2.5 px-4">State</th>
+                      <th className="py-2.5 px-4 text-right">Action</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2EAF4] text-sm">
+                    {pendingTransitions.slice(0, 5).map((tr) => (
+                      <tr
+                        key={tr.id}
+                        className="hover:bg-[#F2F7FD] transition-colors"
+                      >
+                        <td className="py-2.5 px-4">
+                          <p className="font-medium text-slate-900 text-xs">
+                            {tr.fullName}
+                          </p>
+                          <p className="font-mono text-xs text-slate-500 tabular-nums">
+                            {tr.nirmaanId} · {tr.district}
+                          </p>
+                        </td>
+                        <td className="py-2.5 px-4 text-xs text-slate-700">
+                          <span className="text-slate-500">
+                            {tr.fromProgramName}
+                          </span>
+                          <span className="mx-1.5 text-slate-400">→</span>
+                          <span className="font-medium text-[#184078]">
+                            {tr.toProgramName}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <StatusText status={tr.status} />
+                        </td>
+                        <td className="py-2.5 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => onSelectBeneficiary(tr.beneficiaryId)}
+                            className="text-xs font-medium text-[#184078] hover:text-[#10B0E0] cursor-pointer whitespace-nowrap"
+                          >
+                            Review
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       </div>
@@ -271,7 +305,33 @@ export function OverviewView({
           </button>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="md:hidden divide-y divide-[#E2EAF4]">
+          {beneficiaries.slice(0, 6).map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              onClick={() => onSelectBeneficiary(b.id)}
+              className="w-full text-left p-4 hover:bg-[#F2F7FD] transition-colors space-y-1.5 cursor-pointer"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium text-slate-900 text-sm">
+                  {b.fullName}
+                </span>
+                <StatusText status={b.status} />
+              </div>
+              <p className="font-mono text-[11px] text-slate-500 tabular-nums">
+                {b.nirmaanId} · {b.district}, {b.state}
+              </p>
+              <p className="text-xs text-slate-600">
+                {b.enrollments.length > 0
+                  ? b.enrollments.map((e) => e.programName).join(' → ')
+                  : b.currentStage}
+              </p>
+            </button>
+          ))}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-[#D0DCEB] text-xs font-medium text-[#2F496B] bg-[#EDF3FA]">

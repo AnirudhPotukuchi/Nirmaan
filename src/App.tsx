@@ -404,21 +404,21 @@ function Workspace() {
   const pageTitle = activeTab ? TAB_TITLES[activeTab] : 'Access Denied';
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col overflow-x-hidden">
       {/* Top Navigation Bar (Desktop & Mobile) */}
       <header className="bg-[#184078] text-white border-b border-[#102B52] sticky top-0 z-40 no-print">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3 lg:gap-4 xl:gap-6">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-3 lg:gap-4 xl:gap-6">
           <button
             type="button"
             onClick={navigateHome}
-            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 cursor-pointer min-w-0"
           >
             <img
               src="/assets/aistudio/image.png"
               alt="Nirmaan.org"
-              className="h-9 w-auto rounded-md bg-white px-2 py-0.5 shrink-0 object-contain"
+              className="h-7 sm:h-9 w-auto rounded-md bg-white px-1.5 sm:px-2 py-0.5 shrink-0 object-contain"
             />
-            <span className="font-display text-base sm:text-lg font-bold tracking-tight text-white">
+            <span className="font-display text-sm sm:text-lg font-bold tracking-tight text-white">
               Nirmaan <span className="text-[#10B0E0]">One</span>
             </span>
           </button>
@@ -519,7 +519,7 @@ function Workspace() {
         </nav>
       </header>
 
-      <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+      <main className="flex-1 p-3 sm:p-6 max-w-[1440px] w-full mx-auto">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5 no-print">
           <div className="flex items-center gap-2 text-sm">
             <span className="text-[#4C6484]">Nirmaan One</span>
