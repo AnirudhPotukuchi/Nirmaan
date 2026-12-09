@@ -1,6 +1,7 @@
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from './index.ts';
 import {
+  adminGrants,
   auditLogs,
   beneficiaries,
   lifecycleEvents,
@@ -78,6 +79,61 @@ export async function getOrCreateUser(
         .update(users)
         .set({ role: normalizedRole })
         .where(eq(users.uid, uid));
+    }
+
+    // Auto-activate pre-authorized ADMIN grant on verified Firebase sign-in
+    if (emailVerified && normalizedRole !== 'ADMIN' && normalizedEmail) {
+      const [grantMatch] = await db
+        .select()
+        .from(adminGrants)
+        .where(
+          and(
+            eq(adminGrants.email, normalizedEmail),
+            inArray(adminGrants.status, ['Pending Sign-In', 'Active'])
+          )
+        );
+
+      if (grantMatch && (!grantMatch.firebaseUid || grantMatch.firebaseUid === uid)) {
+        const claimedGrant = await db
+          .update(adminGrants)
+          .set({
+            status: 'Active',
+            firebaseUid: uid,
+            activatedAt: grantMatch.activatedAt || new Date(),
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(adminGrants.id, grantMatch.id),
+              inArray(adminGrants.status, ['Pending Sign-In', 'Active'])
+            )
+          )
+          .returning();
+
+        if (claimedGrant[0]) {
+          normalizedRole = 'ADMIN';
+          await db
+            .update(users)
+            .set({
+              role: 'ADMIN',
+              accountStatus: 'Active',
+              name: grantMatch.fullName,
+              roleAssignedBy: grantMatch.grantedByEmail,
+              roleAssignedAt: new Date(),
+            })
+            .where(eq(users.uid, uid));
+
+          await recordAuditLog({
+            actorUid: uid,
+            actorEmail: normalizedEmail,
+            actorRole: 'ADMIN',
+            action: 'AUTO_ACTIVATE_ADMIN_GRANT',
+            targetType: 'admin_grant',
+            targetId: String(claimedGrant[0].id),
+            details: `Verified sign-in (${normalizedEmail}) activated pre-authorized ADMIN access granted by ${grantMatch.grantedByEmail}.`,
+          });
+        }
+      }
     }
 
     // Auto-activate pre-registered REGISTRY user on verified Firebase sign-in
@@ -583,6 +639,165 @@ export async function updateRegistryUserStatus(
     targetType: 'registry',
     targetId: String(registryId),
     details: `Updated Registry member ${existing.registryCode} (${existing.email}) status to ${status}.`,
+  });
+
+  return updated;
+}
+
+export async function listAdminGrants() {
+  return db
+    .select()
+    .from(adminGrants)
+    .orderBy(desc(adminGrants.createdAt), desc(adminGrants.id));
+}
+
+export async function grantAdminAccess(
+  input: {
+    fullName: string;
+    email: string;
+    designation?: string;
+  },
+  actor: { uid: string; email: string; role: string }
+) {
+  const normalizedEmail = input.email.trim().toLowerCase();
+  const fullName = input.fullName.trim();
+  const designation = input.designation?.trim() || null;
+
+  const [existingUser] = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, normalizedEmail));
+
+  if (
+    existingUser &&
+    normalizeRole(existingUser.role) === 'ADMIN' &&
+    existingUser.accountStatus === 'Active'
+  ) {
+    throw new Error('This email already has active ADMIN access.');
+  }
+
+  const now = new Date();
+  const nextStatus = existingUser ? 'Active' : 'Pending Sign-In';
+
+  const [grantRow] = await db
+    .insert(adminGrants)
+    .values({
+      fullName,
+      email: normalizedEmail,
+      designation,
+      status: nextStatus,
+      firebaseUid: existingUser ? existingUser.uid : null,
+      grantedByUid: actor.uid,
+      grantedByEmail: actor.email,
+      activatedAt: existingUser ? now : null,
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: adminGrants.email,
+      set: {
+        fullName,
+        designation,
+        status: nextStatus,
+        firebaseUid: existingUser ? existingUser.uid : null,
+        grantedByUid: actor.uid,
+        grantedByEmail: actor.email,
+        activatedAt: existingUser ? now : null,
+        updatedAt: now,
+      },
+    })
+    .returning();
+
+  if (existingUser) {
+    await db
+      .update(users)
+      .set({
+        role: 'ADMIN',
+        accountStatus: 'Active',
+        name: fullName,
+        roleAssignedBy: actor.email,
+        roleAssignedAt: now,
+      })
+      .where(eq(users.uid, existingUser.uid));
+  }
+
+  await recordAuditLog({
+    actorUid: actor.uid,
+    actorEmail: actor.email,
+    actorRole: actor.role,
+    action: 'GRANT_ADMIN_ACCESS',
+    targetType: 'admin_grant',
+    targetId: String(grantRow.id),
+    details: `Granted ADMIN access to ${fullName} (${normalizedEmail}) [${nextStatus}].`,
+  });
+
+  return grantRow;
+}
+
+export async function revokeAdminAccess(
+  grantId: number,
+  actor: { uid: string; email: string; role: string }
+) {
+  const [existing] = await db
+    .select()
+    .from(adminGrants)
+    .where(eq(adminGrants.id, grantId));
+
+  if (!existing) {
+    throw new Error('Admin grant record not found.');
+  }
+
+  if (
+    existing.email === actor.email.trim().toLowerCase() ||
+    (existing.firebaseUid && existing.firebaseUid === actor.uid)
+  ) {
+    throw new Error('You cannot revoke your own active ADMIN grant.');
+  }
+
+  const [linkedUser] = existing.firebaseUid
+    ? await db.select().from(users).where(eq(users.uid, existing.firebaseUid))
+    : await db.select().from(users).where(eq(users.email, existing.email));
+
+  if (
+    linkedUser &&
+    normalizeRole(linkedUser.role) === 'ADMIN' &&
+    linkedUser.accountStatus === 'Active'
+  ) {
+    const [{ activeAdmins }] = await db
+      .select({ activeAdmins: sql<number>`count(*)::int` })
+      .from(users)
+      .where(sql`${users.role} = 'ADMIN' AND ${users.accountStatus} = 'Active'`);
+
+    if (activeAdmins <= 1) {
+      throw new Error('Cannot revoke the last active ADMIN account.');
+    }
+
+    await db
+      .update(users)
+      .set({
+        role: 'BENEFICIARY',
+        roleAssignedBy: actor.email,
+        roleAssignedAt: new Date(),
+      })
+      .where(eq(users.uid, linkedUser.uid));
+  }
+
+  const [updated] = await db
+    .update(adminGrants)
+    .set({
+      status: 'Revoked',
+      updatedAt: new Date(),
+    })
+    .where(eq(adminGrants.id, grantId))
+    .returning();
+
+  await recordAuditLog({
+    actorUid: actor.uid,
+    actorEmail: actor.email,
+    actorRole: actor.role,
+    action: 'REVOKE_ADMIN_GRANT',
+    targetType: 'admin_grant',
+    targetId: String(grantId),
+    details: `Revoked ADMIN access for ${existing.fullName} (${existing.email}).`,
   });
 
   return updated;

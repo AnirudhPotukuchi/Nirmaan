@@ -30,11 +30,14 @@ import {
 } from './src/db/lifecycle.ts';
 import {
   createRegistryUser,
+  grantAdminAccess,
   linkBeneficiaryToUser,
+  listAdminGrants,
   listAuditLogs,
   listRegistryUsers,
   listUsersWithAssociations,
   recordAuditLog,
+  revokeAdminAccess,
   updateRegistryUserStatus,
   updateUserRoleAndStatus,
   VALID_ACCOUNT_STATUSES,
@@ -46,6 +49,7 @@ import { findPotentialDuplicateBeneficiaries } from './src/db/duplicateDetection
 import type { DuplicateCheckResponse } from './src/lib/duplicateDetection.ts';
 import {
   isValidEmail,
+  validateAdminGrantInput,
   validateBeneficiaryRegistrationInput,
   validateOptionalDonorName,
   validateRegistryInput,
@@ -952,6 +956,67 @@ app.get('/api/admin/audit-logs', requireAuth, requireAdmin, async (req, res) => 
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to load audit logs.';
     res.status(500).json({ error: message });
+  }
+});
+
+app.get('/api/admin/admins', requireAuth, requireAdmin, async (_req, res) => {
+  try {
+    const grants = await listAdminGrants();
+    res.json(grants);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to load admin grants.';
+    res.status(500).json({ error: message });
+  }
+});
+
+app.post('/api/admin/admins', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const body = req.body || {};
+    const validation = validateAdminGrantInput({
+      fullName: body.fullName,
+      email: body.email,
+      designation: body.designation,
+    });
+
+    if (!validation.valid) {
+      const firstError =
+        Object.values(validation.errors)[0] || 'Invalid administrator details.';
+      return res.status(400).json({
+        error: firstError,
+        fieldErrors: validation.errors,
+      });
+    }
+
+    const created = await grantAdminAccess(validation.sanitized, {
+      uid: req.authUser!.uid,
+      email: req.authUser!.email,
+      role: req.authUser!.role,
+    });
+
+    res.status(201).json(created);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to grant admin access.';
+    const status = message.includes('already') ? 400 : 500;
+    res.status(status).json({ error: message });
+  }
+});
+
+app.patch('/api/admin/admins/:id/revoke', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const grantId = Number(req.params.id);
+    if (!Number.isInteger(grantId) || grantId <= 0) {
+      return res.status(400).json({ error: 'Invalid admin grant ID.' });
+    }
+
+    const updated = await revokeAdminAccess(grantId, {
+      uid: req.authUser!.uid,
+      email: req.authUser!.email,
+      role: req.authUser!.role,
+    });
+    res.json(updated);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to revoke admin access.';
+    res.status(400).json({ error: message });
   }
 });
 

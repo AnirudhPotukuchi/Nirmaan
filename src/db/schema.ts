@@ -195,6 +195,24 @@ export const registry = pgTable(
   (t) => [index('idx_registry_district').on(t.district)]
 );
 
+export const adminGrants = pgTable(
+  'admin_grants',
+  {
+    id: serial('id').primaryKey(),
+    fullName: text('full_name').notNull(),
+    email: text('email').notNull().unique(),
+    designation: text('designation'),
+    status: text('status').notNull().default('Pending Sign-In'),
+    firebaseUid: text('firebase_uid'),
+    grantedByUid: text('granted_by_uid').notNull(),
+    grantedByEmail: text('granted_by_email').notNull(),
+    activatedAt: timestamp('activated_at'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (t) => [index('idx_admin_grants_email').on(t.email)]
+);
+
 export const beneficiariesRelations = relations(beneficiaries, ({ many }) => ({
   enrollments: many(enrollments),
   transitions: many(transitionRecommendations),

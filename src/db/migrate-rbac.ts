@@ -68,6 +68,21 @@ async function migrateRbac() {
        CONSTRAINT registry_firebase_uid_unique UNIQUE (firebase_uid)
      )`,
     `CREATE INDEX IF NOT EXISTS idx_registry_district ON registry USING btree (district)`,
+    `CREATE TABLE IF NOT EXISTS admin_grants (
+       id serial PRIMARY KEY NOT NULL,
+       full_name text NOT NULL,
+       email text NOT NULL,
+       designation text,
+       status text DEFAULT 'Pending Sign-In' NOT NULL,
+       firebase_uid text,
+       granted_by_uid text NOT NULL,
+       granted_by_email text NOT NULL,
+       activated_at timestamp,
+       created_at timestamp DEFAULT now(),
+       updated_at timestamp DEFAULT now(),
+       CONSTRAINT admin_grants_email_unique UNIQUE (email)
+     )`,
+    `CREATE INDEX IF NOT EXISTS idx_admin_grants_email ON admin_grants USING btree (email)`,
   ];
 
   for (const sql of statements) {

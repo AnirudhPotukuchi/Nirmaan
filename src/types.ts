@@ -292,5 +292,17 @@ export interface RegistryMember {
   createdAt: string | null;
 }
 
+export interface AdminGrantRecord {
+  id: number;
+  fullName: string;
+  email: string;
+  designation: string | null;
+  status: 'Pending Sign-In' | 'Active' | 'Revoked';
+  firebaseUid: string | null;
+  grantedByEmail: string;
+  activatedAt: string | null;
+  createdAt: string | null;
+}
+
 
 

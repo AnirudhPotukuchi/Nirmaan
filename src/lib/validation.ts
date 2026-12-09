@@ -449,3 +449,52 @@ export function validateRegistryInput(raw: Partial<RegistryRegistrationFields>):
     },
   };
 }
+
+export interface AdminGrantFields {
+  fullName: string;
+  email: string;
+  designation?: string;
+}
+
+export type AdminGrantFieldErrors = Partial<
+  Record<keyof AdminGrantFields, string>
+>;
+
+export function validateAdminGrantInput(raw: Partial<AdminGrantFields>): {
+  valid: boolean;
+  errors: AdminGrantFieldErrors;
+  sanitized: AdminGrantFields;
+} {
+  const errors: AdminGrantFieldErrors = {};
+
+  const fullName = String(raw.fullName ?? '').trim();
+  const email = String(raw.email ?? '').trim().toLowerCase();
+  const designation = String(raw.designation ?? '').trim();
+
+  if (!fullName) {
+    errors.fullName = 'Full name is required.';
+  } else if (fullName.length < 2 || fullName.length > 100 || !NAME_REGEX.test(fullName)) {
+    errors.fullName =
+      'Enter a valid full name (2–100 letters; no numbers or special symbols).';
+  }
+
+  if (!email) {
+    errors.email = 'Google email address is required.';
+  } else if (!isValidEmail(email)) {
+    errors.email = 'Enter a valid Google email address (e.g. colleague@gmail.com).';
+  }
+
+  if (designation && (designation.length < 2 || designation.length > 80)) {
+    errors.designation = 'Designation must be 2–80 characters.';
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+    sanitized: {
+      fullName,
+      email,
+      designation,
+    },
+  };
+}
