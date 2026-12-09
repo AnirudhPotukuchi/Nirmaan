@@ -4,6 +4,12 @@ import type {
   ReportingSummary,
   TransitionRecommendation,
 } from '../types.ts';
+import {
+  BeneficiariesInScopeIcon,
+  CrossProgramRetentionIcon,
+  PendingReviewsIcon,
+  TransitionsEnrolledIcon,
+} from './FieldTransitionIcons.tsx';
 import { StatusText } from './StatusText.tsx';
 
 interface OverviewViewProps {
@@ -66,55 +72,67 @@ export function OverviewView({
     <div className="space-y-6">
       {/* 4-Column Tinted KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-gradient-to-br from-white via-[#F4F8FD] to-[#E6EFFA] border border-[#C6D6EC] rounded-xl p-5 shadow-xs">
-          <p className="text-xs font-medium text-[#2F496B]">
-            Unified Beneficiaries
-          </p>
-          <p className="font-display text-2xl font-bold text-[#184078] mt-1.5 tabular-nums">
-            {report.kpis.totalBeneficiaries}
-          </p>
-          <p className="text-xs text-[#4C6484] mt-1">
-            Active across {report.districts.length} districts
-          </p>
+        <div className="bg-gradient-to-br from-white via-[#F4F8FD] to-[#E6EFFA] border border-[#C6D6EC] rounded-xl p-5 shadow-xs flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-[#2F496B]">
+              Unified Beneficiaries
+            </p>
+            <p className="font-display text-2xl font-bold text-[#184078] mt-1.5 tabular-nums">
+              {report.kpis.totalBeneficiaries}
+            </p>
+            <p className="text-xs text-[#4C6484] mt-1">
+              Active across {report.districts.length} districts
+            </p>
+          </div>
+          <BeneficiariesInScopeIcon className="w-11 h-11 shrink-0" />
         </div>
 
-        <div className="bg-gradient-to-br from-white via-[#F2FAFE] to-[#E0F4FC] border border-[#BAE3F5] rounded-xl p-5 shadow-xs">
-          <p className="text-xs font-medium text-[#0B6687]">
-            Multi-Program Journeys
-          </p>
-          <p className="font-display text-2xl font-bold text-[#0B8AB3] mt-1.5 tabular-nums">
-            {report.kpis.multiProgramBeneficiaries}
-            <span className="text-sm font-normal text-[#477A91] ml-1.5">
-              ({multiPct}%)
-            </span>
-          </p>
-          <p className="text-xs text-[#477A91] mt-1">
-            Enrolled in 2 or more Nirmaan stages
-          </p>
+        <div className="bg-gradient-to-br from-white via-[#F2FAFE] to-[#E0F4FC] border border-[#BAE3F5] rounded-xl p-5 shadow-xs flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-[#0B6687]">
+              Multi-Program Journeys
+            </p>
+            <p className="font-display text-2xl font-bold text-[#0B8AB3] mt-1.5 tabular-nums">
+              {report.kpis.multiProgramBeneficiaries}
+              <span className="text-sm font-normal text-[#477A91] ml-1.5">
+                ({multiPct}%)
+              </span>
+            </p>
+            <p className="text-xs text-[#477A91] mt-1">
+              Enrolled in 2 or more Nirmaan stages
+            </p>
+          </div>
+          <CrossProgramRetentionIcon className="w-11 h-11 shrink-0" />
         </div>
 
-        <div className="bg-gradient-to-br from-white via-[#FFFDF5] to-[#FEF3D1] border border-[#F5DAA0] rounded-xl p-5 shadow-xs">
-          <p className="text-xs font-medium text-[#8C6100]">
-            Transition Ready Queue
-          </p>
-          <p className="font-display text-2xl font-bold text-[#B37A00] mt-1.5 tabular-nums">
-            {report.kpis.pendingReviews}
-          </p>
-          <p className="text-xs text-[#946B14] mt-1">
-            Eligible for next intervention stage
-          </p>
+        <div className="bg-gradient-to-br from-white via-[#FFFDF5] to-[#FEF3D1] border border-[#F5DAA0] rounded-xl p-5 shadow-xs flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-[#8C6100]">
+              Transition Ready Queue
+            </p>
+            <p className="font-display text-2xl font-bold text-[#B37A00] mt-1.5 tabular-nums">
+              {report.kpis.pendingReviews}
+            </p>
+            <p className="text-xs text-[#946B14] mt-1">
+              Eligible for next intervention stage
+            </p>
+          </div>
+          <PendingReviewsIcon className="w-11 h-11 shrink-0" />
         </div>
 
-        <div className="bg-gradient-to-br from-white via-[#F4FBF4] to-[#E3F5E3] border border-[#BFE2BF] rounded-xl p-5 shadow-xs">
-          <p className="text-xs font-medium text-[#2D6E2D]">
-            Placed in Formal Careers
-          </p>
-          <p className="font-display text-2xl font-bold text-[#3B873B] mt-1.5 tabular-nums">
-            {report.kpis.placedBeneficiaries}
-          </p>
-          <p className="text-xs text-[#3C7B3C] mt-1">
-            Verified Impact Hiring outcomes
-          </p>
+        <div className="bg-gradient-to-br from-white via-[#F4FBF4] to-[#E3F5E3] border border-[#BFE2BF] rounded-xl p-5 shadow-xs flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-[#2D6E2D]">
+              Placed in Formal Careers
+            </p>
+            <p className="font-display text-2xl font-bold text-[#3B873B] mt-1.5 tabular-nums">
+              {report.kpis.placedBeneficiaries}
+            </p>
+            <p className="text-xs text-[#3C7B3C] mt-1">
+              Verified Impact Hiring outcomes
+            </p>
+          </div>
+          <TransitionsEnrolledIcon className="w-11 h-11 shrink-0" />
         </div>
       </div>
 

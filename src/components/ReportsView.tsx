@@ -29,6 +29,12 @@ import {
 } from 'recharts';
 import { apiDownloadCsv, apiFetch } from '../lib/api.ts';
 import type { Program, ReportingSummary } from '../types.ts';
+import {
+  BeneficiariesInScopeIcon,
+  CrossProgramRetentionIcon,
+  PendingReviewsIcon,
+  TransitionsEnrolledIcon,
+} from './FieldTransitionIcons.tsx';
 import IndiaDistrictMap from './IndiaDistrictMap.tsx';
 
 interface ReportsViewProps {
@@ -541,6 +547,57 @@ export function ReportsView({
                 </button>
               );
             })}
+          </div>
+
+          {/* 4-Card Field Transition & Retention Summary with Custom Icons */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className="bg-gradient-to-br from-white to-[#EEF6FF] border border-[#C6DDF7] rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-[#184078]">
+                  Beneficiaries in Scope
+                </p>
+                <p className="font-display text-2xl font-bold text-[#0A8BF2] mt-1 tabular-nums">
+                  {report.kpis.totalBeneficiaries}
+                </p>
+              </div>
+              <BeneficiariesInScopeIcon className="w-11 h-11 shrink-0" />
+            </div>
+
+            <div className="bg-gradient-to-br from-white to-[#EEFAEF] border border-[#BFE8C7] rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-[#1F5C2E]">
+                  Cross-Program Retention
+                </p>
+                <p className="font-display text-2xl font-bold text-[#389B35] mt-1 tabular-nums">
+                  {report.kpis.multiProgramBeneficiaries}
+                </p>
+              </div>
+              <CrossProgramRetentionIcon className="w-11 h-11 shrink-0" />
+            </div>
+
+            <div className="bg-gradient-to-br from-white to-[#F3F0FF] border border-[#D4C8FA] rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-[#2E2578]">
+                  Transitions Enrolled
+                </p>
+                <p className="font-display text-2xl font-bold text-[#5E47C9] mt-1 tabular-nums">
+                  {report.kpis.completedTransitions}
+                </p>
+              </div>
+              <TransitionsEnrolledIcon className="w-11 h-11 shrink-0" />
+            </div>
+
+            <div className="bg-gradient-to-br from-white to-[#FFF7E8] border border-[#F5DAA0] rounded-xl p-4 shadow-xs flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-[#7A3508]">
+                  Pending Reviews
+                </p>
+                <p className="font-display text-2xl font-bold text-[#CF4300] mt-1 tabular-nums">
+                  {report.kpis.pendingReviews}
+                </p>
+              </div>
+              <PendingReviewsIcon className="w-11 h-11 shrink-0" />
+            </div>
           </div>
 
           {/* Interactive India District-Wise Beneficiary Map */}
