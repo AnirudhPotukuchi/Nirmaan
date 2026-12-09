@@ -229,8 +229,7 @@ Every technology listed below is verified directly in [package.json](package.jso
 
 ```text
 Nirmaan/
-├── .env.example                            # Environment variable template (PostgreSQL, APP_URL, GEMINI_API_KEY)
-├── firebase-applet-config.json             # Client Firebase project configuration (apiKey, authDomain, projectId)
+├── .env.example                            # Environment variable template (PostgreSQL, Firebase, APP_URL)
 ├── index.html                              # Root HTML document, font imports, mobile/PWA meta tags
 ├── metadata.json                           # App metadata descriptor
 ├── package.json                            # Dependencies and npm scripts (dev, start, build, preview, lint, seed, db:migrate-rbac, provision-admin)
@@ -376,6 +375,7 @@ flowchart TD
   LockedTx -->|"Registered by REGISTRY"| Pending["registrationStatus = Pending Approval"]
   LockedTx -->|"Registered by ADMIN"| Approved["registrationStatus = Approved"]
   Pending -->|"Admin Reviews Dossier, Enters Optional Donor Name & Approves"| Approved
+  Pending -->|"Admin Rejects with Optional Reason"| Rejected["registrationStatus = Rejected, status = Rejected"]
 
   Approved --> StageLoop["Active in Current Intervention: School Adoption -> Digital Bridge -> Skill Development -> Impact Hiring"]
   StageLoop -->|"Enrollment Marked Completed or Exited - Ready for Next"| EligEngine["Eligibility Engine Sets status = Transition Ready"]
@@ -386,9 +386,9 @@ flowchart TD
 
 ### Supported Lifecycle Statuses
 
-- **Beneficiary `status`:** `Active`, `Transition Ready`, `Placed`, `Needs Follow-up`
+- **Beneficiary `status`:** `Active`, `Transition Ready`, `Placed`, `Needs Follow-up`, `Rejected`
 - **Enrollment `enrollmentStatus`:** `Active`, `Completed`, `Exited - Ready for Next`, `Placed`, `Dropped`
-- **Beneficiary `registrationStatus`:** `Approved`, `Pending Approval`
+- **Beneficiary `registrationStatus`:** `Approved`, `Pending Approval`, `Rejected`
 
 ---
 
@@ -396,16 +396,19 @@ flowchart TD
 
 Duplicate prevention is implemented in [src/lib/duplicateDetection.ts](src/lib/duplicateDetection.ts) and [src/db/duplicateDetection.ts](src/db/duplicateDetection.ts) and integrated directly into [RegisterBeneficiaryModal.tsx](src/components/RegisterBeneficiaryModal.tsx) and `POST /api/beneficiaries`.
 
-### Field Weights & Matching Techniques
+### A. Fields to Consider
 
-| Field | Default Weight | Normalization & Comparison Algorithm | Privacy Treatment |
+Use the following fields wherever available:
+
+| Field | Suggested Weight | Normalization & Comparison Algorithm | Privacy Treatment |
 | --- | ---: | --- | --- |
-| **Full Name** | `25%` | Diacritics/punctuation stripped, lowercased, Jaro-Winkler fuzzy score + token-sorted match (`>= 0.80` flagged) | Displayed in popup |
-| **Mobile Number** | `25%` | Digits extracted, normalized (`+91` / leading `0` trimmed), exact normalized equality | Masked as `******1204` in API & popup |
-| **Date of Birth** | `20%` | ISO `YYYY-MM-DD` normalized exact match | Displayed in popup |
-| **Gender** | `10%` | Lowercase trimmed exact match | Displayed in popup |
-| **District** | `10%` | Normalized via `normalizeDistrictName` (e.g., `Bangalore` -> `Bengaluru Urban`) | Displayed in popup |
-| **Aadhaar Number** | `10%` | Applied only when both records have `govtIdType = 'Aadhar'`; keyed SHA-256 HMAC exact comparison | Never fuzzy-matched; raw digits never logged or returned |
+| **Beneficiary Full Name** | **25%** | Diacritics/punctuation stripped, lowercased, Jaro-Winkler fuzzy score + token-sorted match (`>= 0.80` flagged) | Displayed in popup |
+| **Mobile Number** | **25%** | Digits extracted, normalized (`+91` / leading `0` trimmed), exact normalized equality | Masked as `******1204` in API & popup |
+| **Date of Birth** | **20%** | ISO `YYYY-MM-DD` normalized exact match | Displayed in popup |
+| **Gender** | **10%** | Lowercase trimmed exact match | Displayed in popup |
+| **District** | **10%** | Normalized via `normalizeDistrictName` (e.g., `Bangalore` -> `Bengaluru Urban`) | Displayed in popup |
+| **Aadhaar Number (if collected and lawfully available)** | **10%** | Applied only when both records have `govtIdType = 'Aadhar'`; keyed SHA-256 HMAC exact comparison | Never fuzzy-matched; raw digits never logged or returned |
+| **Total** | **100%** | Configurable via `DEFAULT_DUPLICATE_CONFIG` or `DUPLICATE_WEIGHTS` | — |
 
 ### Similarity Formula & Safeguards
 
@@ -494,6 +497,20 @@ erDiagram
     text status "Active | Suspended"
     text firebase_uid UK
     text created_by_uid
+    timestamp created_at
+    timestamp updated_at
+  }
+
+  admin_grants {
+    serial id PK
+    text full_name
+    text email UK
+    text designation
+    text status "Pending Sign-In | Active | Revoked"
+    text firebase_uid
+    text granted_by_uid
+    text granted_by_email
+    timestamp activated_at
     timestamp created_at
     timestamp updated_at
   }
@@ -623,7 +640,8 @@ All `/api/*` routes except `GET /api/health` require `Authorization: Bearer <Fir
 | `POST` | `/api/beneficiaries/duplicate-decision` | `ADMIN`, `REGISTRY` | Logs `Existing Record Used` or `Cancelled` decision to `audit_logs` |
 | `POST` | `/api/beneficiaries` | `ADMIN`, `REGISTRY` | Validates input + Govt ID proof, runs advisory-locked duplicate revalidation (`409` on conflict), creates unified record (`Approved` for Admin, `Pending Approval` for Registry) |
 | `PATCH` | `/api/beneficiaries/:id` | `ADMIN` | Updates beneficiary profile fields including `donorName`, email, district/state, and status |
-| `POST` | `/api/beneficiaries/:id/approve` | `ADMIN` | Approves `Pending Approval` beneficiary and assigns optional `donorName` |
+| `POST` | `/api/beneficiaries/:id/approve` | `ADMIN` | Approves `Pending Approval` or `Rejected` beneficiary and assigns optional `donorName` |
+| `POST` | `/api/beneficiaries/:id/reject` | `ADMIN` | Rejects beneficiary registration with optional reason, drops active enrollment, clears login link |
 | `POST` | `/api/beneficiaries/:id/enrollments` | `ADMIN` | Adds subsequent enrollment and triggers eligibility evaluation |
 | `PATCH` | `/api/enrollments/:id` | `ADMIN` | Updates enrollment status, exit date, attendance, assessment score, or outcome summary |
 | `POST` | `/api/beneficiaries/:id/events` | `ADMIN` | Logs a lifecycle milestone (counseling, home visit, document check, etc.) |
@@ -640,6 +658,9 @@ All `/api/*` routes except `GET /api/health` require `Authorization: Bearer <Fir
 | `PATCH` | `/api/admin/users/:uid/role` | `ADMIN` | Updates user role (`ADMIN`/`REGISTRY`/`BENEFICIARY`) and `accountStatus` (`Active`/`Suspended`) |
 | `PATCH` | `/api/admin/beneficiaries/:id/link-user` | `ADMIN` | Links or unlinks a Firebase user account to a beneficiary profile |
 | `GET` | `/api/admin/audit-logs` | `ADMIN` | Lists recent audit trail entries (`limit` parameter) |
+| `GET` | `/api/admin/admins` | `ADMIN` | Lists pre-authorized & active administrator grants from `admin_grants` |
+| `POST` | `/api/admin/admins` | `ADMIN` | Grants ADMIN access by email (upgrades existing user immediately or enables verified first-login activation) |
+| `PATCH` | `/api/admin/admins/:id/revoke` | `ADMIN` | Revokes an admin grant and demotes linked user (guards self & last active admin) |
 | `GET` | `/api/admin/registry` | `ADMIN` | Lists Registry staff entries from `registry` |
 | `POST` | `/api/admin/registry` | `ADMIN` | Pre-registers a Registry officer (auto-activates on verified Google Sign-In) |
 | `PATCH` | `/api/admin/registry/:id` | `ADMIN` | Updates Registry staff `Active` / `Suspended` status |
@@ -688,6 +709,16 @@ SQL_PASSWORD="your_postgres_password"
 SQL_ADMIN_USER="postgres"
 SQL_ADMIN_PASSWORD="your_postgres_password"
 
+# Firebase Authentication (Google Sign-In)
+VITE_FIREBASE_API_KEY="your_firebase_web_api_key"
+VITE_FIREBASE_AUTH_DOMAIN="your-project.firebaseapp.com"
+VITE_FIREBASE_PROJECT_ID="your-project-id"
+VITE_FIREBASE_STORAGE_BUCKET="your-project.firebasestorage.app"
+VITE_FIREBASE_MESSAGING_SENDER_ID="your_sender_id"
+VITE_FIREBASE_APP_ID="1:your_sender_id:web:your_app_id"
+VITE_FIREBASE_MEASUREMENT_ID="G-XXXXXXXXXX"
+FIREBASE_PROJECT_ID="your-project-id"
+
 # Server Configuration (Optional)
 PORT=3000
 NODE_ENV=development
@@ -710,6 +741,14 @@ GEMINI_API_KEY="MY_GEMINI_API_KEY"
 | `SQL_PASSWORD` | Yes | Runtime DB password | No (Server only) | PostgreSQL role credentials |
 | `SQL_ADMIN_USER` | Yes (for Drizzle Kit) | Schema push/migration DB user | No (CLI only) | PostgreSQL admin role |
 | `SQL_ADMIN_PASSWORD` | Yes (for Drizzle Kit) | Schema push/migration DB password | No (CLI only) | PostgreSQL admin credentials |
+| `VITE_FIREBASE_API_KEY` | Yes | Firebase Web API key (bundled for client Auth SDK) | Yes (Public Firebase Web key) | Firebase Console -> Project settings |
+| `VITE_FIREBASE_AUTH_DOMAIN` | Yes | Firebase Auth OAuth domain | Yes | Firebase Console -> Project settings |
+| `VITE_FIREBASE_PROJECT_ID` | Yes | Firebase project ID for client SDK | Yes | Firebase Console -> Project settings |
+| `VITE_FIREBASE_STORAGE_BUCKET` | No | Firebase storage bucket metadata | Yes | Firebase Console -> Project settings |
+| `VITE_FIREBASE_MESSAGING_SENDER_ID` | No | Firebase sender ID metadata | Yes | Firebase Console -> Project settings |
+| `VITE_FIREBASE_APP_ID` | Yes | Firebase Web app ID | Yes | Firebase Console -> Project settings |
+| `VITE_FIREBASE_MEASUREMENT_ID` | No | Firebase Analytics measurement ID | Yes | Firebase Console -> Project settings |
+| `FIREBASE_PROJECT_ID` | Yes | Firebase project ID for server-side `firebase-admin` token verification | No (Server only) | Firebase Console -> Project settings |
 | `PORT` | No | Express HTTP port (defaults to `3000`) | No | Deployment environment |
 | `NODE_ENV` | No | Switches Vite dev middleware vs `dist/` static host (`production`) | No | Runtime environment |
 | `DUPLICATE_SIMILARITY_THRESHOLD` | No | Similarity percentage threshold (default `80`, valid `50–100`) | No | Org policy config |
@@ -729,7 +768,7 @@ GEMINI_API_KEY="MY_GEMINI_API_KEY"
 2. **Firebase Authentication:**
    - Enable **Google** as a sign-in provider in Firebase Console -> Authentication -> Sign-in method.
    - Add `localhost` (and your production domain) to **Authorized domains**.
-   - Update [firebase-applet-config.json](firebase-applet-config.json) with your Firebase Web App config (`apiKey`, `authDomain`, `projectId`, `storageBucket`, `messagingSenderId`, `appId`).
+   - Copy your Firebase Web App credentials into `.env` (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_MEASUREMENT_ID`, and `FIREBASE_PROJECT_ID`).
    - Note: [src/lib/firebase-admin.ts](src/lib/firebase-admin.ts) initializes `firebase-admin` with `projectId`. When running token verification on servers outside Google Cloud/Firebase Emulator environments where `verifyIdToken` needs public certs (fetched via HTTPS) or project IAM, ensure outbound HTTPS access to Google JWK endpoints (`googleapis.com/robot/v1/metadata/x509/...`) is permitted, and provide `GOOGLE_APPLICATION_CREDENTIALS` if you later add Admin Auth user lookups beyond `verifyIdToken`.
 
 ### Step 5: Provision the First Admin Account
