@@ -1,10 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link2, Shield, Unlink } from 'lucide-react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { ClipboardList, Link2, Plus, Shield, Unlink } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
+import {
+  validateRegistryInput,
+  type RegistryFieldErrors,
+  type RegistryRegistrationFields,
+} from '../lib/validation.ts';
 import type {
   AdminUsersResponse,
   AppRole,
   AuditLogEntry,
+  RegistryMember,
 } from '../types.ts';
 
 interface UserManagementViewProps {
@@ -17,24 +23,40 @@ export function UserManagementView({
   onRefreshGlobal,
 }: UserManagementViewProps) {
   const [data, setData] = useState<AdminUsersResponse | null>(null);
+  const [registryMembers, setRegistryMembers] = useState<RegistryMember[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busyUid, setBusyUid] = useState<string | null>(null);
+  const [busyRegistryId, setBusyRegistryId] = useState<number | null>(null);
   const [selectedBeneficiaryByUid, setSelectedBeneficiaryByUid] = useState<
     Record<string, string>
   >({});
+
+  // Add Registry User form state
+  const [showAddRegistry, setShowAddRegistry] = useState(false);
+  const [regFullName, setRegFullName] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPhone, setRegPhone] = useState('');
+  const [regDistrict, setRegDistrict] = useState('Hyderabad');
+  const [regState, setRegState] = useState('Telangana');
+  const [regCenter, setRegCenter] = useState('Nirmaan Hyderabad Hub');
+  const [regDesignation, setRegDesignation] = useState('Registry Officer');
+  const [regFieldErrors, setRegFieldErrors] = useState<RegistryFieldErrors>({});
+  const [savingRegistry, setSavingRegistry] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [usersRes, logsRes] = await Promise.all([
+      const [usersRes, registryRes, logsRes] = await Promise.all([
         apiFetch<AdminUsersResponse>('/api/admin/users'),
+        apiFetch<RegistryMember[]>('/api/admin/registry'),
         apiFetch<AuditLogEntry[]>('/api/admin/audit-logs?limit=25'),
       ]);
       setData(usersRes);
+      setRegistryMembers(registryRes);
       setAuditLogs(logsRes);
     } catch (err: unknown) {
       setError(
@@ -48,6 +70,92 @@ export function UserManagementView({
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const clearRegFieldError = (field: keyof RegistryRegistrationFields) => {
+    setRegFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const regInputClass = (field: keyof RegistryRegistrationFields, extra = '') =>
+    `w-full px-3 py-2 text-xs border rounded-lg bg-white focus:outline-none ${
+      regFieldErrors[field]
+        ? 'border-red-500 bg-red-50/40 focus:border-red-600'
+        : 'border-[#C8DBD0] focus:border-[#092E26]'
+    } ${extra}`.trim();
+
+  const handleAddRegistry = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setStatusMsg(null);
+
+    const validation = validateRegistryInput({
+      fullName: regFullName,
+      email: regEmail,
+      phone: regPhone,
+      district: regDistrict,
+      state: regState,
+      centerName: regCenter,
+      designation: regDesignation,
+    });
+
+    if (!validation.valid) {
+      setRegFieldErrors(validation.errors);
+      setError('Please fix the highlighted Registry details before submitting.');
+      return;
+    }
+
+    setRegFieldErrors({});
+    setSavingRegistry(true);
+    try {
+      const created = await apiFetch<RegistryMember>('/api/admin/registry', {
+        method: 'POST',
+        body: JSON.stringify(validation.sanitized),
+      });
+      setStatusMsg(
+        `Added ${created.fullName} (${created.registryCode}) to the registry table. They can now sign in via the Registry portal using ${created.email}.`
+      );
+      setRegFullName('');
+      setRegEmail('');
+      setRegPhone('');
+      setShowAddRegistry(false);
+      await loadData();
+      onRefreshGlobal();
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to add registry member.'
+      );
+    } finally {
+      setSavingRegistry(false);
+    }
+  };
+
+  const handleRegistryStatusChange = async (
+    registryId: number,
+    status: 'Active' | 'Suspended'
+  ) => {
+    setBusyRegistryId(registryId);
+    setError(null);
+    setStatusMsg(null);
+    try {
+      await apiFetch(`/api/admin/registry/${registryId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+      setStatusMsg(`Updated registry member status to ${status}.`);
+      await loadData();
+      onRefreshGlobal();
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to update registry status.'
+      );
+    } finally {
+      setBusyRegistryId(null);
+    }
+  };
 
   const handleRoleChange = async (
     uid: string,
@@ -132,6 +240,291 @@ export function UserManagementView({
         </div>
       )}
 
+      {/* Registry Staff Table & Add New Registry Form */}
+      <div className="bg-white/95 border border-[#D4E2DA] rounded-xl overflow-hidden shadow-xs">
+        <div className="px-6 py-4 border-b border-[#D4E2DA] bg-[#F5FAF7] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-base font-semibold text-[#092E26] flex items-center gap-2">
+              <ClipboardList
+                className="w-4 h-4 text-emerald-800"
+                aria-hidden="true"
+              />
+              <span>Registry Staff Directory</span>
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Add new Registry personnel with their assigned region and Google email; details are stored in the registry table and automatically enable Registry login.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAddRegistry((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#092E26] hover:bg-[#0D4035] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{showAddRegistry ? 'Close Form' : 'Add New Registry'}</span>
+          </button>
+        </div>
+
+        {showAddRegistry && (
+          <form
+            onSubmit={handleAddRegistry}
+            noValidate
+            className="p-6 border-b border-[#D4E2DA] bg-[#FAFDFB] space-y-4"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Full Name *
+                </label>
+                <input
+                  type="text"
+                  maxLength={100}
+                  value={regFullName}
+                  onChange={(e) => {
+                    setRegFullName(e.target.value);
+                    clearRegFieldError('fullName');
+                  }}
+                  placeholder="e.g. Meera Krishnan"
+                  className={regInputClass('fullName')}
+                />
+                {regFieldErrors.fullName && (
+                  <p className="text-xs text-red-600 mt-1">
+                    {regFieldErrors.fullName}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Google Login Email *
+                </label>
+                <input
+                  type="email"
+                  maxLength={160}
+                  value={regEmail}
+                  onChange={(e) => {
+                    setRegEmail(e.target.value);
+                    clearRegFieldError('email');
+                  }}
+                  placeholder="coordinator@gmail.com"
+                  className={regInputClass('email')}
+                />
+                {regFieldErrors.email && (
+                  <p className="text-xs text-red-600 mt-1">
+                    {regFieldErrors.email}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Contact Phone
+                </label>
+                <input
+                  type="tel"
+                  maxLength={20}
+                  value={regPhone}
+                  onChange={(e) => {
+                    setRegPhone(e.target.value);
+                    clearRegFieldError('phone');
+                  }}
+                  placeholder="+91 98480 11204"
+                  className={regInputClass('phone', 'font-mono')}
+                />
+                {regFieldErrors.phone && (
+                  <p className="text-xs text-red-600 mt-1">
+                    {regFieldErrors.phone}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Assigned District *
+                </label>
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={regDistrict}
+                  onChange={(e) => {
+                    setRegDistrict(e.target.value);
+                    clearRegFieldError('district');
+                  }}
+                  className={regInputClass('district')}
+                />
+                {regFieldErrors.district && (
+                  <p className="text-xs text-red-600 mt-1">
+                    {regFieldErrors.district}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  State *
+                </label>
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={regState}
+                  onChange={(e) => {
+                    setRegState(e.target.value);
+                    clearRegFieldError('state');
+                  }}
+                  className={regInputClass('state')}
+                />
+                {regFieldErrors.state && (
+                  <p className="text-xs text-red-600 mt-1">
+                    {regFieldErrors.state}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Center / Office Name *
+                </label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={regCenter}
+                  onChange={(e) => {
+                    setRegCenter(e.target.value);
+                    clearRegFieldError('centerName');
+                  }}
+                  className={regInputClass('centerName')}
+                />
+                {regFieldErrors.centerName && (
+                  <p className="text-xs text-red-600 mt-1">
+                    {regFieldErrors.centerName}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Designation
+                </label>
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={regDesignation}
+                  onChange={(e) => {
+                    setRegDesignation(e.target.value);
+                    clearRegFieldError('designation');
+                  }}
+                  placeholder="Field Coordinator"
+                  className={regInputClass('designation')}
+                />
+                {regFieldErrors.designation && (
+                  <p className="text-xs text-red-600 mt-1">
+                    {regFieldErrors.designation}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowAddRegistry(false)}
+                className="px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingRegistry}
+                className="px-4 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 rounded-lg cursor-pointer"
+              >
+                {savingRegistry ? 'Saving...' : 'Save Registry Member'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {loading ? (
+          <div className="p-6 space-y-3">
+            <div className="h-12 bg-slate-100 rounded-lg animate-pulse" />
+          </div>
+        ) : registryMembers.length === 0 ? (
+          <div className="p-6 text-xs text-slate-500">
+            No registry staff records saved in the registry table yet. Click <strong>Add New Registry</strong> to create one.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[#D4E2DA] bg-[#F1F7F4] text-[#355246] font-medium">
+                  <th className="py-3 px-4">Registry Code</th>
+                  <th className="py-3 px-4">Name &amp; Designation</th>
+                  <th className="py-3 px-4">Email &amp; Phone</th>
+                  <th className="py-3 px-4">District &amp; Center</th>
+                  <th className="py-3 px-4">Login Status</th>
+                  <th className="py-3 px-4">Access</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4EFE9]">
+                {registryMembers.map((rm) => (
+                  <tr key={rm.id} className="hover:bg-[#F4FAF6]">
+                    <td className="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">
+                      {rm.registryCode}
+                    </td>
+                    <td className="py-3 px-4">
+                      <p className="font-semibold text-slate-900">{rm.fullName}</p>
+                      <p className="text-slate-500">
+                        {rm.designation || 'Registry Staff'}
+                      </p>
+                    </td>
+                    <td className="py-3 px-4">
+                      <p className="text-slate-800">{rm.email}</p>
+                      {rm.phone && (
+                        <p className="font-mono text-slate-500">{rm.phone}</p>
+                      )}
+                    </td>
+                    <td className="py-3 px-4">
+                      <p className="text-slate-800">
+                        {rm.district}, {rm.state}
+                      </p>
+                      <p className="text-slate-500">{rm.centerName}</p>
+                    </td>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      {rm.firebaseUid ? (
+                        <span className="px-2 py-0.5 text-[11px] font-medium bg-emerald-100 text-emerald-900 rounded">
+                          Signed In &amp; Linked
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 text-[11px] font-medium bg-amber-100 text-amber-900 rounded">
+                          Awaiting First Sign-In
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4">
+                      <select
+                        aria-label={`Registry status for ${rm.email}`}
+                        value={rm.status}
+                        disabled={busyRegistryId === rm.id}
+                        onChange={(e) =>
+                          handleRegistryStatusChange(
+                            rm.id,
+                            e.target.value as 'Active' | 'Suspended'
+                          )
+                        }
+                        className="px-2.5 py-1.5 text-xs font-medium border border-[#C8DBD0] rounded-md bg-white text-[#092E26]"
+                      >
+                        <option value="Active">Active</option>
+                        <option value="Suspended">Suspended</option>
+                      </select>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Existing User Roles & Beneficiary Mapping */}
       <div className="bg-white/95 border border-[#D4E2DA] rounded-xl overflow-hidden shadow-xs">
         <div className="px-6 py-4 border-b border-[#D4E2DA] bg-[#F5FAF7] flex items-center justify-between">
           <div>
@@ -300,7 +693,7 @@ export function UserManagementView({
             Administrative Audit Trail
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Recent role updates, account linkings, registrations, enrollments, and transition approvals
+            Recent role updates, registry additions, account linkings, registrations, enrollments, and transition approvals
           </p>
         </div>
         {auditLogs.length === 0 ? (

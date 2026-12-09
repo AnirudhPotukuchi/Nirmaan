@@ -28,10 +28,13 @@ import {
   updateEnrollmentStatus,
 } from './src/db/lifecycle.ts';
 import {
+  createRegistryUser,
   linkBeneficiaryToUser,
   listAuditLogs,
+  listRegistryUsers,
   listUsersWithAssociations,
   recordAuditLog,
+  updateRegistryUserStatus,
   updateUserRoleAndStatus,
   VALID_ACCOUNT_STATUSES,
   VALID_ROLES,
@@ -41,6 +44,7 @@ import {
 import {
   isValidEmail,
   validateBeneficiaryRegistrationInput,
+  validateRegistryInput,
 } from './src/lib/validation.ts';
 
 dotenv.config();
@@ -731,6 +735,77 @@ app.get('/api/admin/audit-logs', requireAuth, requireAdmin, async (req, res) => 
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to load audit logs.';
     res.status(500).json({ error: message });
+  }
+});
+
+app.get('/api/admin/registry', requireAuth, requireAdmin, async (_req, res) => {
+  try {
+    const members = await listRegistryUsers();
+    res.json(members);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to load registry members.';
+    res.status(500).json({ error: message });
+  }
+});
+
+app.post('/api/admin/registry', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const body = req.body || {};
+    const validation = validateRegistryInput({
+      fullName: body.fullName,
+      email: body.email,
+      phone: body.phone,
+      district: body.district,
+      state: body.state,
+      centerName: body.centerName,
+      designation: body.designation,
+    });
+
+    if (!validation.valid) {
+      const firstError =
+        Object.values(validation.errors)[0] || 'Invalid registry member details.';
+      return res.status(400).json({
+        error: firstError,
+        fieldErrors: validation.errors,
+      });
+    }
+
+    const created = await createRegistryUser(validation.sanitized, {
+      uid: req.authUser!.uid,
+      email: req.authUser!.email,
+      role: req.authUser!.role,
+    });
+
+    res.status(201).json(created);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to add registry member.';
+    const status = message.includes('already') ? 400 : 500;
+    res.status(status).json({ error: message });
+  }
+});
+
+app.patch('/api/admin/registry/:id', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const registryId = Number(req.params.id);
+    if (!Number.isInteger(registryId) || registryId <= 0) {
+      return res.status(400).json({ error: 'Invalid registry ID.' });
+    }
+    const status = req.body?.status as AccountStatus | undefined;
+    if (!status || !VALID_ACCOUNT_STATUSES.includes(status)) {
+      return res.status(400).json({
+        error: `Invalid status. Must be one of: ${VALID_ACCOUNT_STATUSES.join(', ')}.`,
+      });
+    }
+
+    const updated = await updateRegistryUserStatus(registryId, status, {
+      uid: req.authUser!.uid,
+      email: req.authUser!.email,
+      role: req.authUser!.role,
+    });
+    res.json(updated);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to update registry status.';
+    res.status(400).json({ error: message });
   }
 });
 

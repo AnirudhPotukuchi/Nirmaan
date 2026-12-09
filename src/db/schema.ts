@@ -161,6 +161,27 @@ export const auditLogs = pgTable(
   (t) => [index('idx_audit_logs_created').on(t.createdAt, t.id)]
 );
 
+export const registry = pgTable(
+  'registry',
+  {
+    id: serial('id').primaryKey(),
+    registryCode: text('registry_code').notNull().unique(),
+    fullName: text('full_name').notNull(),
+    email: text('email').notNull().unique(),
+    phone: text('phone'),
+    district: text('district').notNull(),
+    state: text('state').notNull(),
+    centerName: text('center_name').notNull(),
+    designation: text('designation'),
+    status: text('status').notNull().default('Active'),
+    firebaseUid: text('firebase_uid').unique(),
+    createdByUid: text('created_by_uid'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (t) => [index('idx_registry_district').on(t.district)]
+);
+
 export const beneficiariesRelations = relations(beneficiaries, ({ many }) => ({
   enrollments: many(enrollments),
   transitions: many(transitionRecommendations),

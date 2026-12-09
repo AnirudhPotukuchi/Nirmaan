@@ -1,6 +1,12 @@
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { db } from './index.ts';
-import { auditLogs, beneficiaries, lifecycleEvents, users } from './schema.ts';
+import {
+  auditLogs,
+  beneficiaries,
+  lifecycleEvents,
+  registry,
+  users,
+} from './schema.ts';
 
 export type AppRole = 'ADMIN' | 'REGISTRY' | 'BENEFICIARY';
 export type AccountStatus = 'Active' | 'Suspended';
@@ -65,13 +71,58 @@ export async function getOrCreateUser(
       .returning();
 
     const userRow = result[0];
-    const normalizedRole = normalizeRole(userRow.role);
+    let normalizedRole = normalizeRole(userRow.role);
 
     if (userRow.role === 'coordinator') {
       await db
         .update(users)
         .set({ role: normalizedRole })
         .where(eq(users.uid, uid));
+    }
+
+    // Auto-activate pre-registered REGISTRY user on verified Firebase sign-in
+    if (emailVerified && normalizedRole === 'BENEFICIARY' && normalizedEmail) {
+      const [regMatch] = await db
+        .select()
+        .from(registry)
+        .where(
+          and(
+            eq(registry.email, normalizedEmail),
+            eq(registry.status, 'Active'),
+            isNull(registry.firebaseUid)
+          )
+        );
+
+      if (regMatch) {
+        const claimedReg = await db
+          .update(registry)
+          .set({ firebaseUid: uid, updatedAt: new Date() })
+          .where(and(eq(registry.id, regMatch.id), isNull(registry.firebaseUid)))
+          .returning();
+
+        if (claimedReg[0]) {
+          normalizedRole = 'REGISTRY';
+          await db
+            .update(users)
+            .set({
+              role: 'REGISTRY',
+              name: regMatch.fullName,
+              roleAssignedBy: 'registry:pre-provisioned',
+              roleAssignedAt: new Date(),
+            })
+            .where(eq(users.uid, uid));
+
+          await recordAuditLog({
+            actorUid: uid,
+            actorEmail: normalizedEmail,
+            actorRole: 'REGISTRY',
+            action: 'AUTO_LINK_REGISTRY_USER',
+            targetType: 'registry',
+            targetId: String(claimedReg[0].id),
+            details: `Verified sign-in (${normalizedEmail}) activated pre-registered Registry member ${claimedReg[0].registryCode}.`,
+          });
+        }
+      }
     }
 
     let [linkedBeneficiary] = await db
@@ -403,4 +454,136 @@ export async function listAuditLogs(limit = 50) {
     .from(auditLogs)
     .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
     .limit(Math.min(200, Math.max(1, limit)));
+}
+
+export async function listRegistryUsers() {
+  return db
+    .select()
+    .from(registry)
+    .orderBy(desc(registry.createdAt), desc(registry.id));
+}
+
+export async function createRegistryUser(
+  input: {
+    fullName: string;
+    email: string;
+    phone?: string;
+    district: string;
+    state: string;
+    centerName: string;
+    designation?: string;
+  },
+  actor: { uid: string; email: string; role: string }
+) {
+  const normalizedEmail = input.email.trim().toLowerCase();
+
+  const [existingReg] = await db
+    .select({ id: registry.id })
+    .from(registry)
+    .where(eq(registry.email, normalizedEmail));
+
+  if (existingReg) {
+    throw new Error('A registry member with this email already exists.');
+  }
+
+  const [existingUser] = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, normalizedEmail));
+
+  if (existingUser && normalizeRole(existingUser.role) === 'ADMIN') {
+    throw new Error('This email already belongs to an ADMIN account.');
+  }
+
+  const [{ maxId }] = await db
+    .select({ maxId: sql<number>`coalesce(max(${registry.id}), 0)::int` })
+    .from(registry);
+
+  const registryCode = `REG-${new Date().getFullYear()}-${String(maxId + 1).padStart(4, '0')}`;
+
+  const [created] = await db
+    .insert(registry)
+    .values({
+      registryCode,
+      fullName: input.fullName.trim(),
+      email: normalizedEmail,
+      phone: input.phone?.trim() || null,
+      district: input.district.trim(),
+      state: input.state.trim(),
+      centerName: input.centerName.trim(),
+      designation: input.designation?.trim() || null,
+      status: 'Active',
+      firebaseUid: existingUser ? existingUser.uid : null,
+      createdByUid: actor.uid,
+    })
+    .returning();
+
+  if (existingUser) {
+    await db
+      .update(users)
+      .set({
+        role: 'REGISTRY',
+        name: input.fullName.trim(),
+        accountStatus: 'Active',
+        roleAssignedBy: actor.email,
+        roleAssignedAt: new Date(),
+      })
+      .where(eq(users.uid, existingUser.uid));
+  }
+
+  await recordAuditLog({
+    actorUid: actor.uid,
+    actorEmail: actor.email,
+    actorRole: actor.role,
+    action: 'CREATE_REGISTRY_USER',
+    targetType: 'registry',
+    targetId: String(created.id),
+    details: `Added Registry member ${created.registryCode} (${created.fullName}, ${created.email}) for ${created.district}, ${created.state}.`,
+  });
+
+  return created;
+}
+
+export async function updateRegistryUserStatus(
+  registryId: number,
+  status: AccountStatus,
+  actor: { uid: string; email: string; role: string }
+) {
+  const [existing] = await db
+    .select()
+    .from(registry)
+    .where(eq(registry.id, registryId));
+
+  if (!existing) {
+    throw new Error('Registry member not found.');
+  }
+
+  const [updated] = await db
+    .update(registry)
+    .set({ status, updatedAt: new Date() })
+    .where(eq(registry.id, registryId))
+    .returning();
+
+  if (existing.firebaseUid) {
+    await db
+      .update(users)
+      .set({
+        accountStatus: status,
+        roleAssignedBy: actor.email,
+        roleAssignedAt: new Date(),
+      })
+      .where(eq(users.uid, existing.firebaseUid));
+  }
+
+  await recordAuditLog({
+    actorUid: actor.uid,
+    actorEmail: actor.email,
+    actorRole: actor.role,
+    action: 'UPDATE_REGISTRY_STATUS',
+    targetType: 'registry',
+    targetId: String(registryId),
+    details: `Updated Registry member ${existing.registryCode} (${existing.email}) status to ${status}.`,
+  });
+
+  return updated;
 }

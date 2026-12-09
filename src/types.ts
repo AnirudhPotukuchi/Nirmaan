@@ -245,4 +245,20 @@ export interface AuditLogEntry {
   createdAt: string;
 }
 
+export interface RegistryMember {
+  id: number;
+  registryCode: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  district: string;
+  state: string;
+  centerName: string;
+  designation: string | null;
+  status: AccountStatus;
+  firebaseUid: string | null;
+  createdAt: string | null;
+}
+
+
 

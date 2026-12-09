@@ -33,6 +33,26 @@ async function migrateRbac() {
        created_at timestamp DEFAULT now()
      )`,
     `CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs USING btree (created_at, id)`,
+    `CREATE TABLE IF NOT EXISTS registry (
+       id serial PRIMARY KEY NOT NULL,
+       registry_code text NOT NULL,
+       full_name text NOT NULL,
+       email text NOT NULL,
+       phone text,
+       district text NOT NULL,
+       state text NOT NULL,
+       center_name text NOT NULL,
+       designation text,
+       status text DEFAULT 'Active' NOT NULL,
+       firebase_uid text,
+       created_by_uid text,
+       created_at timestamp DEFAULT now(),
+       updated_at timestamp DEFAULT now(),
+       CONSTRAINT registry_registry_code_unique UNIQUE (registry_code),
+       CONSTRAINT registry_email_unique UNIQUE (email),
+       CONSTRAINT registry_firebase_uid_unique UNIQUE (firebase_uid)
+     )`,
+    `CREATE INDEX IF NOT EXISTS idx_registry_district ON registry USING btree (district)`,
   ];
 
   for (const sql of statements) {

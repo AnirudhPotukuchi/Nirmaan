@@ -240,3 +240,96 @@ export function validateBeneficiaryRegistrationInput(
     },
   };
 }
+
+export interface RegistryRegistrationFields {
+  fullName: string;
+  email: string;
+  phone?: string;
+  district: string;
+  state: string;
+  centerName: string;
+  designation?: string;
+}
+
+export type RegistryFieldErrors = Partial<
+  Record<keyof RegistryRegistrationFields, string>
+>;
+
+export function validateRegistryInput(raw: Partial<RegistryRegistrationFields>): {
+  valid: boolean;
+  errors: RegistryFieldErrors;
+  sanitized: RegistryRegistrationFields;
+} {
+  const errors: RegistryFieldErrors = {};
+
+  const fullName = String(raw.fullName ?? '').trim();
+  const email = String(raw.email ?? '').trim().toLowerCase();
+  const phone = String(raw.phone ?? '').trim();
+  const district = String(raw.district ?? '').trim();
+  const state = String(raw.state ?? '').trim();
+  const centerName = String(raw.centerName ?? '').trim();
+  const designation = String(raw.designation ?? '').trim();
+
+  if (!fullName) {
+    errors.fullName = 'Full name is required.';
+  } else if (fullName.length < 2 || fullName.length > 100 || !NAME_REGEX.test(fullName)) {
+    errors.fullName =
+      'Enter a valid full name (2–100 letters; no numbers or special symbols).';
+  }
+
+  if (!email) {
+    errors.email = 'Google email address is required.';
+  } else if (!isValidEmail(email)) {
+    errors.email = 'Enter a valid email address (e.g. coordinator@gmail.com).';
+  }
+
+  if (phone) {
+    const compact = normalizePhoneInput(phone);
+    const validIndianOrIntl =
+      /^[6-9]\d{9}$/.test(compact) || /^\+[1-9]\d{9,14}$/.test(compact);
+    if (!validIndianOrIntl) {
+      errors.phone =
+        'Enter a valid 10-digit mobile number (e.g. 9848011204 or +91 9848011204).';
+    }
+  }
+
+  if (!district) {
+    errors.district = 'Assigned district is required.';
+  } else if (district.length < 2 || district.length > 80 || !PLACE_REGEX.test(district)) {
+    errors.district = 'Enter a valid district name (2–80 letters).';
+  }
+
+  if (!state) {
+    errors.state = 'State is required.';
+  } else if (state.length < 2 || state.length > 80 || !PLACE_REGEX.test(state)) {
+    errors.state = 'Enter a valid state name (2–80 letters).';
+  }
+
+  if (!centerName) {
+    errors.centerName = 'Center / office name is required.';
+  } else if (
+    centerName.length < 3 ||
+    centerName.length > 120 ||
+    !CENTER_REGEX.test(centerName)
+  ) {
+    errors.centerName = 'Enter a valid center or office name (3–120 characters).';
+  }
+
+  if (designation && (designation.length < 2 || designation.length > 80)) {
+    errors.designation = 'Designation must be 2–80 characters.';
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+    sanitized: {
+      fullName,
+      email,
+      phone,
+      district,
+      state,
+      centerName,
+      designation,
+    },
+  };
+}
