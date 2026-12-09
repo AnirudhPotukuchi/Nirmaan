@@ -197,6 +197,7 @@ export async function listBeneficiaries(filters: {
       state: beneficiaries.state,
       educationLevel: beneficiaries.educationLevel,
       householdIncomeBand: beneficiaries.householdIncomeBand,
+      donorName: beneficiaries.donorName,
       govtIdType: beneficiaries.govtIdType,
       govtIdNumber: beneficiaries.govtIdNumber,
       govtIdProofName: beneficiaries.govtIdProofName,
@@ -1491,6 +1492,7 @@ export async function updateBeneficiaryProfile(
     state?: string;
     educationLevel?: string;
     householdIncomeBand?: string;
+    donorName?: string | null;
     status?: string;
     registrationStatus?: string;
     recordedBy: string;
@@ -1544,6 +1546,10 @@ export async function updateBeneficiaryProfile(
       educationLevel: updates.educationLevel || existing.educationLevel,
       householdIncomeBand:
         updates.householdIncomeBand || existing.householdIncomeBand,
+      donorName:
+        updates.donorName !== undefined
+          ? updates.donorName?.trim() || null
+          : existing.donorName,
       status: updates.status || existing.status,
       registrationStatus:
         updates.registrationStatus || existing.registrationStatus,
@@ -1567,7 +1573,8 @@ export async function updateBeneficiaryProfile(
 
 export async function approveBeneficiaryRegistration(
   beneficiaryId: number,
-  recordedBy: string
+  recordedBy: string,
+  donorName?: string | null
 ) {
   const [existing] = await db
     .select()
@@ -1578,10 +1585,16 @@ export async function approveBeneficiaryRegistration(
     throw new Error('Beneficiary not found.');
   }
 
+  const nextDonorName =
+    donorName !== undefined
+      ? donorName?.trim() || null
+      : existing.donorName;
+
   const [updated] = await db
     .update(beneficiaries)
     .set({
       registrationStatus: 'Approved',
+      donorName: nextDonorName,
       updatedAt: new Date(),
     })
     .where(eq(beneficiaries.id, beneficiaryId))

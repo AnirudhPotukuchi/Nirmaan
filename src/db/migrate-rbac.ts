@@ -11,6 +11,7 @@ async function migrateRbac() {
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS role_assigned_at timestamp`,
     `UPDATE users SET role = 'REGISTRY' WHERE role = 'coordinator'`,
     `ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS registration_status text NOT NULL DEFAULT 'Approved'`,
+    `ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS donor_name text`,
     `ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS firebase_uid text`,
     `ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS email text`,
     `ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS govt_id_type text`,

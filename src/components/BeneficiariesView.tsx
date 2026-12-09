@@ -175,6 +175,11 @@ export function BeneficiariesView({
                       <p className="font-mono text-[11px] text-slate-500 tabular-nums">
                         {b.nirmaanId} · Age {b.age}
                       </p>
+                      {b.donorName && (
+                        <p className="text-[11px] text-[#184078] font-medium mt-0.5 truncate">
+                          Donor: {b.donorName}
+                        </p>
+                      )}
                     </div>
                     <div className="flex flex-col items-end gap-1 shrink-0">
                       <StatusText status={b.status} />
@@ -232,9 +237,16 @@ export function BeneficiariesView({
                         {b.nirmaanId}
                       </td>
                       <td className="py-2.5 px-4 whitespace-nowrap">
-                        <span className="font-medium text-slate-900">
-                          {b.fullName}
-                        </span>
+                        <div>
+                          <span className="font-medium text-slate-900">
+                            {b.fullName}
+                          </span>
+                          {b.donorName && (
+                            <p className="text-[11px] text-[#184078]">
+                              Donor: {b.donorName}
+                            </p>
+                          )}
+                        </div>
                       </td>
                       <td className="py-2.5 px-4 text-right font-mono text-slate-700 tabular-nums whitespace-nowrap">
                         {b.age}

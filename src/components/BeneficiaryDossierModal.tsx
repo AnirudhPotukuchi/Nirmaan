@@ -5,6 +5,7 @@ import {
   Check,
   ExternalLink,
   FileText,
+  HeartHandshake,
   MapPin,
   Plus,
   ShieldCheck,
@@ -12,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
-import { isValidEmail } from '../lib/validation.ts';
+import { isValidEmail, validateOptionalDonorName } from '../lib/validation.ts';
 import { getDistrictsForState, INDIA_STATES } from '../lib/indiaLocations.ts';
 import type { BeneficiaryDetail, EnrollmentRecord, Program } from '../types.ts';
 import { StatusText } from './StatusText.tsx';
@@ -69,8 +70,10 @@ export function BeneficiaryDossierModal({
   const [profileEducation, setProfileEducation] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
   const [profileEmail, setProfileEmail] = useState('');
+  const [profileDonorName, setProfileDonorName] = useState('');
   const [profileStatus, setProfileStatus] = useState('Active');
   const [savingProfile, setSavingProfile] = useState(false);
+  const [approvalDonorName, setApprovalDonorName] = useState('');
   const [approvingReg, setApprovingReg] = useState(false);
 
   const loadDetail = async () => {
@@ -88,6 +91,8 @@ export function BeneficiaryDossierModal({
       setProfileEducation(data.educationLevel);
       setProfilePhone(data.phone || '');
       setProfileEmail(data.email || '');
+      setProfileDonorName(data.donorName || '');
+      setApprovalDonorName(data.donorName || '');
       setProfileStatus(data.status);
     } catch (err: unknown) {
       setError(
@@ -211,6 +216,12 @@ export function BeneficiaryDossierModal({
       setError('Enter a valid email address (e.g. student@gmail.com).');
       return;
     }
+    const donorCheck = validateOptionalDonorName(profileDonorName);
+    if (!donorCheck.valid) {
+      setError(donorCheck.error || 'Enter a valid donor name.');
+      return;
+    }
+
     setSavingProfile(true);
     setError(null);
     try {
@@ -223,6 +234,7 @@ export function BeneficiaryDossierModal({
           educationLevel: profileEducation,
           phone: profilePhone || null,
           email: trimmedEmail || null,
+          donorName: donorCheck.value,
           status: profileStatus,
         }),
       });
@@ -237,11 +249,20 @@ export function BeneficiaryDossierModal({
   };
 
   const handleApproveRegistration = async () => {
+    const donorCheck = validateOptionalDonorName(approvalDonorName);
+    if (!donorCheck.valid) {
+      setError(donorCheck.error || 'Enter a valid donor name.');
+      return;
+    }
+
     setApprovingReg(true);
     setError(null);
     try {
       await apiFetch(`/api/beneficiaries/${beneficiaryId}/approve`, {
         method: 'POST',
+        body: JSON.stringify({
+          donorName: donorCheck.value,
+        }),
       });
       await loadDetail();
       onUpdated();
@@ -321,25 +342,52 @@ export function BeneficiaryDossierModal({
                     <span>{detail.email}</span>
                   </>
                 )}
+                {detail.donorName && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EEF4FA] border border-[#C6D6EC] text-[#184078] font-medium">
+                    <HeartHandshake className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Donor: {detail.donorName}</span>
+                  </span>
+                )}
               </div>
               {!readOnly && (
-                <div className="flex flex-wrap items-center gap-2 mt-3">
-                  <button
-                    type="button"
-                    onClick={() => setEditingProfile((v) => !v)}
-                    className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md cursor-pointer"
-                  >
-                    {editingProfile ? 'Close Edit' : 'Edit Profile'}
-                  </button>
-                  {detail.registrationStatus === 'Pending Approval' && (
+                <div className="mt-3 space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      disabled={approvingReg}
-                      onClick={handleApproveRegistration}
-                      className="px-2.5 py-1 text-xs font-medium text-white bg-[#48A048] hover:bg-[#3B873B] rounded-md cursor-pointer"
+                      onClick={() => setEditingProfile((v) => !v)}
+                      className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md cursor-pointer"
                     >
-                      {approvingReg ? 'Approving...' : 'Approve Registration'}
+                      {editingProfile ? 'Close Edit' : 'Edit Profile'}
                     </button>
+                  </div>
+                  {detail.registrationStatus === 'Pending Approval' && (
+                    <div className="p-3 rounded-lg bg-amber-50/90 border border-amber-200 flex flex-col sm:flex-row sm:items-end gap-2.5">
+                      <div className="flex-1 min-w-[200px]">
+                        <label
+                          htmlFor="approval-donor-name"
+                          className="block text-[11px] font-semibold text-amber-900 mb-1"
+                        >
+                          Donor Name (visible to Admin &amp; Registry only)
+                        </label>
+                        <input
+                          id="approval-donor-name"
+                          type="text"
+                          maxLength={120}
+                          value={approvalDonorName}
+                          onChange={(e) => setApprovalDonorName(e.target.value)}
+                          placeholder="Enter donor / sponsor name"
+                          className="w-full px-2.5 py-1.5 text-xs border border-amber-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-[#184078]"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        disabled={approvingReg}
+                        onClick={handleApproveRegistration}
+                        className="px-3.5 py-1.5 text-xs font-semibold text-white bg-[#48A048] hover:bg-[#3B873B] disabled:opacity-50 rounded-md cursor-pointer shrink-0"
+                      >
+                        {approvingReg ? 'Approving...' : 'Approve Registration'}
+                      </button>
+                    </div>
                   )}
                 </div>
               )}
@@ -467,6 +515,19 @@ export function BeneficiaryDossierModal({
                       value={profileEmail}
                       onChange={(e) => setProfileEmail(e.target.value)}
                       placeholder="student@gmail.com"
+                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Donor Name (Admin &amp; Registry only)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={profileDonorName}
+                      onChange={(e) => setProfileDonorName(e.target.value)}
+                      placeholder="Optional donor / sponsor"
                       className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white"
                     />
                   </div>

@@ -58,10 +58,30 @@ const COHORT_REGEX = /^[A-Za-z0-9][A-Za-z0-9\s\-–/&.()]{1,79}$/;
 const CENTER_REGEX = /^[\p{L}0-9][\p{L}0-9\s,.'\-/&()]{2,119}$/u;
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const DONOR_NAME_REGEX = /^[\p{L}0-9][\p{L}0-9\s.,'&()/-]{1,119}$/u;
 
 export function isValidEmail(email: string): boolean {
   const trimmed = email.trim();
   return trimmed.length <= 160 && EMAIL_REGEX.test(trimmed);
+}
+
+export function validateOptionalDonorName(raw: unknown): {
+  valid: boolean;
+  value: string | null;
+  error?: string;
+} {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) {
+    return { valid: true, value: null };
+  }
+  if (trimmed.length < 2 || trimmed.length > 120 || !DONOR_NAME_REGEX.test(trimmed)) {
+    return {
+      valid: false,
+      value: null,
+      error: 'Donor name must be 2–120 valid characters.',
+    };
+  }
+  return { valid: true, value: trimmed };
 }
 
 function isValidIsoDate(dateStr: string): boolean {

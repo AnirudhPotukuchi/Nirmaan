@@ -49,6 +49,7 @@ export const beneficiaries = pgTable(
     state: text('state').notNull(),
     educationLevel: text('education_level').notNull(),
     householdIncomeBand: text('household_income_band').notNull(),
+    donorName: text('donor_name'),
     govtIdType: text('govt_id_type'),
     govtIdNumber: text('govt_id_number'),
     govtIdProofName: text('govt_id_proof_name'),

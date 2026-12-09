@@ -95,6 +95,7 @@ export interface BeneficiarySummary {
   state: string;
   educationLevel: string;
   householdIncomeBand: string;
+  donorName?: string | null;
   govtIdType?: string | null;
   govtIdNumber?: string | null;
   govtIdProofName?: string | null;

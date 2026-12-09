@@ -47,6 +47,7 @@ import type { DuplicateCheckResponse } from './src/lib/duplicateDetection.ts';
 import {
   isValidEmail,
   validateBeneficiaryRegistrationInput,
+  validateOptionalDonorName,
   validateRegistryInput,
 } from './src/lib/validation.ts';
 
@@ -140,7 +141,7 @@ app.get(
   '/api/beneficiaries/:id',
   requireAuth,
   requireOwnBeneficiaryRecord,
-  async (req, res) => {
+  async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) {
@@ -149,6 +150,11 @@ app.get(
       const detail = await getBeneficiaryDetail(id);
       if (!detail) {
         return res.status(404).json({ error: 'Beneficiary not found.' });
+      }
+      // Donor details are strictly hidden from BENEFICIARY accounts
+      if (req.authUser?.role === 'BENEFICIARY') {
+        const { donorName: _hiddenDonor, ...beneficiarySafeDetail } = detail;
+        return res.json(beneficiarySafeDetail);
       }
       res.json(detail);
     } catch (error: unknown) {
@@ -432,6 +438,15 @@ app.patch('/api/beneficiaries/:id', requireAuth, requireAdmin, async (req: AuthR
       }
     }
 
+    let parsedDonor: string | null | undefined = undefined;
+    if (body.donorName !== undefined) {
+      const donorValidation = validateOptionalDonorName(body.donorName);
+      if (!donorValidation.valid) {
+        return res.status(400).json({ error: donorValidation.error });
+      }
+      parsedDonor = donorValidation.value;
+    }
+
     const updated = await updateBeneficiaryProfile(beneficiaryId, {
       fullName: body.fullName ? String(body.fullName) : undefined,
       dateOfBirth: body.dateOfBirth ? String(body.dateOfBirth) : undefined,
@@ -444,6 +459,7 @@ app.patch('/api/beneficiaries/:id', requireAuth, requireAdmin, async (req: AuthR
       state: body.state ? String(body.state) : undefined,
       educationLevel: body.educationLevel ? String(body.educationLevel) : undefined,
       householdIncomeBand: body.householdIncomeBand ? String(body.householdIncomeBand) : undefined,
+      donorName: parsedDonor,
       status: body.status ? String(body.status) : undefined,
       registrationStatus: body.registrationStatus ? String(body.registrationStatus) : undefined,
       recordedBy: req.authUser!.name || req.authUser!.email,
@@ -473,9 +489,15 @@ app.post('/api/beneficiaries/:id/approve', requireAuth, requireAdmin, async (req
     if (!Number.isInteger(beneficiaryId) || beneficiaryId <= 0) {
       return res.status(400).json({ error: 'Invalid beneficiary ID.' });
     }
+    const donorValidation = validateOptionalDonorName(req.body?.donorName);
+    if (!donorValidation.valid) {
+      return res.status(400).json({ error: donorValidation.error });
+    }
+
     const updated = await approveBeneficiaryRegistration(
       beneficiaryId,
-      req.authUser!.name || req.authUser!.email
+      req.authUser!.name || req.authUser!.email,
+      donorValidation.value
     );
 
     await recordAuditLog({
@@ -485,7 +507,9 @@ app.post('/api/beneficiaries/:id/approve', requireAuth, requireAdmin, async (req
       action: 'APPROVE_BENEFICIARY_REGISTRATION',
       targetType: 'beneficiary',
       targetId: String(beneficiaryId),
-      details: `Approved registration for ${updated.nirmaanId} (${updated.fullName}).`,
+      details: `Approved registration for ${updated.nirmaanId} (${updated.fullName})${
+        updated.donorName ? ` with Donor "${updated.donorName}"` : ''
+      }.`,
     });
 
     res.json(updated);
