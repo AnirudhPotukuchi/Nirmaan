@@ -95,6 +95,10 @@ export interface BeneficiarySummary {
   state: string;
   educationLevel: string;
   householdIncomeBand: string;
+  govtIdType?: string | null;
+  govtIdNumber?: string | null;
+  govtIdProofName?: string | null;
+  govtIdProofMime?: string | null;
   currentStage: string;
   status: string;
   registrationStatus?: string;
@@ -104,6 +108,7 @@ export interface BeneficiarySummary {
 }
 
 export interface BeneficiaryDetail extends BeneficiarySummary {
+  govtIdProofData?: string | null;
   events: LifecycleEvent[];
   transitions: TransitionRecommendation[];
 }

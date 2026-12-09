@@ -15,17 +15,33 @@ export const ALLOWED_INCOME_BANDS = [
   'Above ₹3.0L / yr',
 ] as const;
 
+export const ALLOWED_GOVT_ID_TYPES = ['Aadhar', 'PAN', 'Voter', 'Other'] as const;
+
+export const ALLOWED_PROOF_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+] as const;
+
+export const MAX_PROOF_BYTES = 2 * 1024 * 1024;
+
 export interface BeneficiaryRegistrationFields {
   fullName: string;
   dateOfBirth: string;
   gender: string;
   guardianName?: string;
-  phone?: string;
-  email?: string;
+  phone: string;
+  email: string;
   district: string;
   state: string;
   educationLevel: string;
   householdIncomeBand: string;
+  govtIdType: string;
+  govtIdNumber: string;
+  govtIdProofName: string;
+  govtIdProofMime: string;
+  govtIdProofData: string;
   initialProgramCode: string;
   cohort: string;
   centerName: string;
@@ -93,6 +109,11 @@ export function validateBeneficiaryRegistrationInput(
   const state = String(raw.state ?? '').trim();
   const educationLevel = String(raw.educationLevel ?? '').trim();
   const householdIncomeBand = String(raw.householdIncomeBand ?? '').trim();
+  const govtIdType = String(raw.govtIdType ?? '').trim();
+  const rawGovtIdNumber = String(raw.govtIdNumber ?? '').trim();
+  const govtIdProofName = String(raw.govtIdProofName ?? '').trim().slice(0, 180);
+  const rawGovtIdProofMime = String(raw.govtIdProofMime ?? '').trim().toLowerCase();
+  const govtIdProofData = String(raw.govtIdProofData ?? '').trim();
   const initialProgramCode = String(raw.initialProgramCode ?? '').trim();
   const cohort = String(raw.cohort ?? '').trim();
   const centerName = String(raw.centerName ?? '').trim();
@@ -143,7 +164,9 @@ export function validateBeneficiaryRegistrationInput(
     }
   }
 
-  if (phone) {
+  if (!phone) {
+    errors.phone = 'Contact phone number is required.';
+  } else {
     const compact = normalizePhoneInput(phone);
     const validIndianOrIntl =
       /^[6-9]\d{9}$/.test(compact) || /^\+[1-9]\d{9,14}$/.test(compact);
@@ -153,7 +176,9 @@ export function validateBeneficiaryRegistrationInput(
     }
   }
 
-  if (email && !isValidEmail(email)) {
+  if (!email) {
+    errors.email = 'Beneficiary email address is required.';
+  } else if (!isValidEmail(email)) {
     errors.email = 'Enter a valid email address (e.g. student@gmail.com).';
   }
 
@@ -219,6 +244,72 @@ export function validateBeneficiaryRegistrationInput(
     }
   }
 
+  let sanitizedGovtIdNumber = '';
+  let sanitizedProofMime = '';
+
+  if (
+    !govtIdType ||
+    !ALLOWED_GOVT_ID_TYPES.includes(govtIdType as (typeof ALLOWED_GOVT_ID_TYPES)[number])
+  ) {
+    errors.govtIdType = 'Select a valid Govt. ID type (Aadhar, PAN, Voter, or Other).';
+  }
+
+  if (!rawGovtIdNumber) {
+    errors.govtIdNumber = 'Enter the Govt. ID number.';
+  } else if (govtIdType === 'Aadhar') {
+    const compact = rawGovtIdNumber.replace(/\s+/g, '');
+    if (!/^\d{12}$/.test(compact)) {
+      errors.govtIdNumber = 'Aadhar number must be exactly 12 digits.';
+    } else {
+      sanitizedGovtIdNumber = compact;
+    }
+  } else if (govtIdType === 'PAN') {
+    const compact = rawGovtIdNumber.replace(/\s+/g, '').toUpperCase();
+    if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(compact)) {
+      errors.govtIdNumber = 'Enter a valid 10-character PAN (e.g. ABCDE1234F).';
+    } else {
+      sanitizedGovtIdNumber = compact;
+    }
+  } else if (govtIdType === 'Voter') {
+    const compact = rawGovtIdNumber.replace(/\s+/g, '').toUpperCase();
+    if (!/^[A-Z0-9/\-]{6,20}$/.test(compact)) {
+      errors.govtIdNumber = 'Enter a valid Voter ID (6–20 alphanumeric characters).';
+    } else {
+      sanitizedGovtIdNumber = compact;
+    }
+  } else if (govtIdType === 'Other') {
+    if (!/^[A-Za-z0-9\s/\-]{4,30}$/.test(rawGovtIdNumber)) {
+      errors.govtIdNumber = 'Enter a valid ID number (4–30 characters).';
+    } else {
+      sanitizedGovtIdNumber = rawGovtIdNumber;
+    }
+  } else {
+    sanitizedGovtIdNumber = rawGovtIdNumber;
+  }
+
+  if (!govtIdProofData) {
+    errors.govtIdProofData = 'Attach an ID proof file (PDF, JPG, PNG, or WEBP up to 2 MB).';
+  } else {
+    const match = /^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,([A-Za-z0-9+/=]+)$/.exec(
+      govtIdProofData
+    );
+    if (!match) {
+      errors.govtIdProofData = 'Proof must be a valid PDF, JPG, PNG, or WEBP file.';
+    } else {
+      const mime = match[1];
+      const b64 = match[2];
+      const padding = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
+      const decodedBytes = Math.floor((b64.length * 3) / 4) - padding;
+      if (decodedBytes <= 0 || decodedBytes > MAX_PROOF_BYTES) {
+        errors.govtIdProofData = 'Proof file size must be 2 MB or smaller.';
+      } else if (rawGovtIdProofMime && rawGovtIdProofMime !== mime) {
+        errors.govtIdProofData = 'Uploaded file type does not match its MIME header.';
+      } else {
+        sanitizedProofMime = mime;
+      }
+    }
+  }
+
   return {
     valid: Object.keys(errors).length === 0,
     errors,
@@ -233,6 +324,11 @@ export function validateBeneficiaryRegistrationInput(
       state,
       educationLevel,
       householdIncomeBand,
+      govtIdType,
+      govtIdNumber: sanitizedGovtIdNumber,
+      govtIdProofName: govtIdProofData ? govtIdProofName || 'govt-id-proof' : '',
+      govtIdProofMime: sanitizedProofMime,
+      govtIdProofData,
       initialProgramCode,
       cohort,
       centerName,

@@ -407,66 +407,68 @@ function Workspace() {
     <div className="min-h-screen flex flex-col overflow-x-hidden">
       {/* Top Navigation Bar (Desktop & Mobile) */}
       <header className="bg-[#184078] text-white border-b border-[#102B52] sticky top-0 z-40 no-print">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-3 lg:gap-4 xl:gap-6">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2 sm:gap-3 lg:gap-4">
           <button
             type="button"
             onClick={navigateHome}
-            className="flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 cursor-pointer min-w-0"
+            className="flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <img
               src="/assets/aistudio/image.png"
               alt="Nirmaan.org"
-              className="h-7 sm:h-9 w-auto rounded-md bg-white px-1.5 sm:px-2 py-0.5 shrink-0 object-contain"
+              className="h-7 sm:h-8 w-auto rounded-md bg-white px-1.5 py-0.5 shrink-0 object-contain"
             />
-            <span className="font-display text-sm sm:text-lg font-bold tracking-tight text-white">
+            <span className="font-display text-sm sm:text-base xl:text-lg font-bold tracking-tight text-white">
               Nirmaan <span className="text-[#10B0E0]">One</span>
             </span>
           </button>
 
           <nav
-            className="hidden lg:flex items-stretch h-full gap-0.5 xl:gap-1 min-w-0"
+            className="hidden lg:flex flex-1 items-stretch h-full min-w-0 overflow-x-auto no-scrollbar"
             aria-label="Primary navigation"
           >
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => navigateTo(item.id)}
-                  className={`inline-flex items-center gap-1.5 xl:gap-2 px-2.5 xl:px-3.5 text-xs xl:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border-t-2 ${
-                    active
-                      ? 'border-[#F8B810] text-[#FFE082] bg-[#102B52]/70'
-                      : 'border-transparent text-sky-100/85 hover:text-white hover:bg-[#1E4E8E]/50'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" aria-hidden="true" />
-                  <span>{item.label}</span>
-                  {item.count !== undefined && (
-                    <span className="font-mono text-[11px] xl:text-xs tabular-nums text-[#F8B810] font-semibold">
-                      ({item.count})
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+            <div className="flex items-stretch h-full gap-0.5 2xl:gap-1 mx-auto">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigateTo(item.id)}
+                    className={`inline-flex items-center gap-1.5 px-2 xl:px-2.5 2xl:px-3.5 text-xs xl:text-[13px] 2xl:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border-t-2 ${
+                      active
+                        ? 'border-[#F8B810] text-[#FFE082] bg-[#102B52]/70'
+                        : 'border-transparent text-sky-100/85 hover:text-white hover:bg-[#1E4E8E]/50'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 2xl:w-4 2xl:h-4 shrink-0" aria-hidden="true" />
+                    <span>{item.label}</span>
+                    {item.count !== undefined && (
+                      <span className="font-mono text-[11px] 2xl:text-xs tabular-nums text-[#F8B810] font-semibold">
+                        ({item.count})
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </nav>
 
-          <div className="flex items-center gap-2 xl:gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {canRegister && (
               <button
                 type="button"
                 onClick={() => setShowRegister(true)}
-                className="inline-flex items-center gap-1.5 px-3 xl:px-3.5 py-2 min-h-[36px] text-xs font-semibold text-[#184078] bg-[#F8B810] hover:bg-[#FBC93D] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 min-h-[34px] text-xs font-semibold text-[#184078] bg-[#F8B810] hover:bg-[#FBC93D] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="hidden xl:inline">Register Beneficiary</span>
                 <span className="xl:hidden">Register</span>
               </button>
             )}
 
-            <div className="hidden md:flex items-center gap-2 pl-2 border-l border-[#2B5999]/70">
+            <div className="hidden md:flex items-center gap-2 pl-2 border-l border-[#2B5999]/70 shrink-0">
               <span className="px-2 py-0.5 text-[10px] font-mono font-semibold tracking-wide bg-[#102B52] text-[#7DD3FC] border border-[#2B5999] rounded">
                 {role}
               </span>

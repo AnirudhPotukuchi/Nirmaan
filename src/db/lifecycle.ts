@@ -28,6 +28,11 @@ export interface CreateBeneficiaryInput {
   state: string;
   educationLevel: string;
   householdIncomeBand: string;
+  govtIdType?: string;
+  govtIdNumber?: string;
+  govtIdProofName?: string;
+  govtIdProofMime?: string;
+  govtIdProofData?: string;
   initialProgramCode: string;
   cohort: string;
   centerName: string;
@@ -151,16 +156,42 @@ export async function listBeneficiaries(filters: {
           .select({ total: sql<number>`count(*)::int` })
           .from(beneficiaries);
 
+    const listFields = {
+      id: beneficiaries.id,
+      nirmaanId: beneficiaries.nirmaanId,
+      fullName: beneficiaries.fullName,
+      dateOfBirth: beneficiaries.dateOfBirth,
+      gender: beneficiaries.gender,
+      guardianName: beneficiaries.guardianName,
+      phone: beneficiaries.phone,
+      email: beneficiaries.email,
+      district: beneficiaries.district,
+      state: beneficiaries.state,
+      educationLevel: beneficiaries.educationLevel,
+      householdIncomeBand: beneficiaries.householdIncomeBand,
+      govtIdType: beneficiaries.govtIdType,
+      govtIdNumber: beneficiaries.govtIdNumber,
+      govtIdProofName: beneficiaries.govtIdProofName,
+      govtIdProofMime: beneficiaries.govtIdProofMime,
+      currentStage: beneficiaries.currentStage,
+      status: beneficiaries.status,
+      registrationStatus: beneficiaries.registrationStatus,
+      firebaseUid: beneficiaries.firebaseUid,
+      createdByUid: beneficiaries.createdByUid,
+      createdAt: beneficiaries.createdAt,
+      updatedAt: beneficiaries.updatedAt,
+    };
+
     const rows = whereClause
       ? await db
-          .select()
+          .select(listFields)
           .from(beneficiaries)
           .where(whereClause)
           .orderBy(desc(beneficiaries.updatedAt), desc(beneficiaries.id))
           .limit(pageSize)
           .offset(offset)
       : await db
-          .select()
+          .select(listFields)
           .from(beneficiaries)
           .orderBy(desc(beneficiaries.updatedAt), desc(beneficiaries.id))
           .limit(pageSize)
@@ -367,6 +398,11 @@ export async function createBeneficiaryWithEnrollment(
         state: input.state.trim(),
         educationLevel: input.educationLevel,
         householdIncomeBand: input.householdIncomeBand,
+        govtIdType: input.govtIdType?.trim() || null,
+        govtIdNumber: input.govtIdNumber?.trim() || null,
+        govtIdProofName: input.govtIdProofName?.trim() || null,
+        govtIdProofMime: input.govtIdProofMime?.trim() || null,
+        govtIdProofData: input.govtIdProofData?.trim() || null,
         currentStage: program.name,
         status: 'Active',
         registrationStatus: input.registrationStatus || 'Approved',
@@ -1528,6 +1564,10 @@ export async function getBeneficiarySelfService(beneficiaryId: number) {
       state: beneficiaries.state,
       educationLevel: beneficiaries.educationLevel,
       householdIncomeBand: beneficiaries.householdIncomeBand,
+      govtIdType: beneficiaries.govtIdType,
+      govtIdNumber: beneficiaries.govtIdNumber,
+      govtIdProofName: beneficiaries.govtIdProofName,
+      govtIdProofMime: beneficiaries.govtIdProofMime,
       currentStage: beneficiaries.currentStage,
       status: beneficiaries.status,
       registrationStatus: beneficiaries.registrationStatus,

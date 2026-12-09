@@ -11,6 +11,11 @@ async function migrateRbac() {
     `ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS registration_status text NOT NULL DEFAULT 'Approved'`,
     `ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS firebase_uid text`,
     `ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS email text`,
+    `ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS govt_id_type text`,
+    `ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS govt_id_number text`,
+    `ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS govt_id_proof_name text`,
+    `ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS govt_id_proof_mime text`,
+    `ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS govt_id_proof_data text`,
     `DO $$ BEGIN
        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'beneficiaries_firebase_uid_unique') THEN
          ALTER TABLE beneficiaries ADD CONSTRAINT beneficiaries_firebase_uid_unique UNIQUE (firebase_uid);

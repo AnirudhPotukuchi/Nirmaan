@@ -56,7 +56,7 @@ app.use((_req, res, next) => {
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   next();
 });
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '5mb' }));
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
@@ -173,6 +173,11 @@ app.post('/api/beneficiaries', requireAuth, requireRegistryOrAdmin, async (req: 
         state: body.state,
         educationLevel: body.educationLevel,
         householdIncomeBand: body.householdIncomeBand || 'Below ₹1.5L / yr',
+        govtIdType: body.govtIdType,
+        govtIdNumber: body.govtIdNumber,
+        govtIdProofName: body.govtIdProofName,
+        govtIdProofMime: body.govtIdProofMime,
+        govtIdProofData: body.govtIdProofData,
         initialProgramCode: body.initialProgramCode,
         cohort: body.cohort,
         centerName: body.centerName,
@@ -205,6 +210,11 @@ app.post('/api/beneficiaries', requireAuth, requireRegistryOrAdmin, async (req: 
       state: sanitized.state,
       educationLevel: sanitized.educationLevel,
       householdIncomeBand: sanitized.householdIncomeBand,
+      govtIdType: sanitized.govtIdType || undefined,
+      govtIdNumber: sanitized.govtIdNumber || undefined,
+      govtIdProofName: sanitized.govtIdProofName || undefined,
+      govtIdProofMime: sanitized.govtIdProofMime || undefined,
+      govtIdProofData: sanitized.govtIdProofData || undefined,
       initialProgramCode: sanitized.initialProgramCode,
       cohort: sanitized.cohort,
       centerName: sanitized.centerName,
