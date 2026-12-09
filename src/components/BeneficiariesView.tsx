@@ -21,7 +21,9 @@ interface BeneficiariesViewProps {
   onDistrictFilterChange: (val: string) => void;
   onPageChange: (nextPage: number) => void;
   onSelectBeneficiary: (id: number) => void;
-  onOpenRegister: () => void;
+  onOpenRegister?: () => void;
+  readOnly?: boolean;
+  canRegister?: boolean;
 }
 
 export function BeneficiariesView({
@@ -44,6 +46,8 @@ export function BeneficiariesView({
   onPageChange,
   onSelectBeneficiary,
   onOpenRegister,
+  readOnly = false,
+  canRegister = !readOnly,
 }: BeneficiariesViewProps) {
   const stageOptions = ['All', ...programs.map((p) => p.name)];
   const startIdx = total === 0 ? 0 : (page - 1) * pageSize + 1;
@@ -136,15 +140,19 @@ export function BeneficiariesView({
               No matching beneficiary records
             </h3>
             <p className="text-sm text-slate-500 mt-1 mb-5">
-              Adjust your search or filters, or register a new child or youth into Nirmaan One.
+              {canRegister
+                ? 'Adjust your search or filters, or register a new child or youth into Nirmaan One.'
+                : 'Adjust your search or filters to view matching records.'}
             </p>
-            <button
-              type="button"
-              onClick={onOpenRegister}
-              className="px-4 py-2 text-xs font-medium text-white bg-[#092E26] hover:bg-[#0D4035] rounded-lg cursor-pointer"
-            >
-              Register First Beneficiary
-            </button>
+            {canRegister && onOpenRegister && (
+              <button
+                type="button"
+                onClick={onOpenRegister}
+                className="px-4 py-2 text-xs font-medium text-white bg-[#092E26] hover:bg-[#0D4035] rounded-lg cursor-pointer"
+              >
+                Register First Beneficiary
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -192,7 +200,14 @@ export function BeneficiariesView({
                           : b.currentStage}
                       </td>
                       <td className="py-2.5 px-4 whitespace-nowrap">
-                        <StatusText status={b.status} />
+                        <div className="flex items-center gap-2">
+                          <StatusText status={b.status} />
+                          {b.registrationStatus === 'Pending Approval' && (
+                            <span className="px-1.5 py-0.5 text-[10px] font-medium bg-amber-100 text-amber-900 rounded">
+                              Pending Approval
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-2.5 px-4 text-right whitespace-nowrap">
                         <button

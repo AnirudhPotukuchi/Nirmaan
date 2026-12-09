@@ -23,6 +23,7 @@ export interface CreateBeneficiaryInput {
   gender: string;
   guardianName?: string;
   phone?: string;
+  email?: string;
   district: string;
   state: string;
   educationLevel: string;
@@ -31,6 +32,7 @@ export interface CreateBeneficiaryInput {
   cohort: string;
   centerName: string;
   enrolledDate: string;
+  registrationStatus?: 'Approved' | 'Pending Approval';
   createdByUid?: string;
   recordedBy: string;
 }
@@ -313,6 +315,17 @@ export async function createBeneficiaryWithEnrollment(
       throw new Error('Selected program does not exist.');
     }
 
+    const normalizedEmail = input.email?.trim().toLowerCase() || null;
+    if (normalizedEmail) {
+      const [existingEmail] = await db
+        .select({ id: beneficiaries.id })
+        .from(beneficiaries)
+        .where(eq(beneficiaries.email, normalizedEmail));
+      if (existingEmail) {
+        throw new Error('A beneficiary with this email address already exists.');
+      }
+    }
+
     const [{ maxId }] = await db
       .select({ maxId: sql<number>`coalesce(max(${beneficiaries.id}), 0)::int` })
       .from(beneficiaries);
@@ -329,12 +342,14 @@ export async function createBeneficiaryWithEnrollment(
         gender: input.gender,
         guardianName: input.guardianName?.trim() || null,
         phone: input.phone?.trim() || null,
+        email: normalizedEmail,
         district: input.district.trim(),
         state: input.state.trim(),
         educationLevel: input.educationLevel,
         householdIncomeBand: input.householdIncomeBand,
         currentStage: program.name,
         status: 'Active',
+        registrationStatus: input.registrationStatus || 'Approved',
         createdByUid: input.createdByUid || null,
       })
       .returning();
@@ -354,13 +369,24 @@ export async function createBeneficiaryWithEnrollment(
       programId: program.id,
       eventType: 'Enrollment',
       title: `Unified ID Created & Enrolled in ${program.name}`,
-      notes: `Assigned ${nirmaanId} at ${input.centerName.trim()} (${input.cohort.trim()}).`,
+      notes: `Assigned ${nirmaanId} at ${input.centerName.trim()} (${input.cohort.trim()}).${
+        input.registrationStatus === 'Pending Approval'
+          ? ' Submitted by Registry — pending Administrator approval.'
+          : ''
+      }`,
       eventDate: input.enrolledDate,
       recordedBy: input.recordedBy,
     });
 
     return created;
   } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('already exists') ||
+        error.message === 'Selected program does not exist.')
+    ) {
+      throw error;
+    }
     console.error('Database write failed (createBeneficiaryWithEnrollment):', error);
     throw new Error('Failed to register beneficiary.', { cause: error });
   }
@@ -1221,4 +1247,251 @@ export async function exportBeneficiariesBatch(
     console.error('Database query failed (exportBeneficiariesBatch):', error);
     throw new Error('Failed to export beneficiary records.', { cause: error });
   }
+}
+
+export async function updateBeneficiaryProfile(
+  beneficiaryId: number,
+  updates: {
+    fullName?: string;
+    dateOfBirth?: string;
+    gender?: string;
+    guardianName?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    district?: string;
+    state?: string;
+    educationLevel?: string;
+    householdIncomeBand?: string;
+    status?: string;
+    registrationStatus?: string;
+    recordedBy: string;
+  }
+) {
+  const [existing] = await db
+    .select()
+    .from(beneficiaries)
+    .where(eq(beneficiaries.id, beneficiaryId));
+
+  if (!existing) {
+    throw new Error('Beneficiary not found.');
+  }
+
+  let nextEmail = existing.email;
+  if (updates.email !== undefined) {
+    nextEmail = updates.email?.trim().toLowerCase() || null;
+    if (nextEmail) {
+      const [conflict] = await db
+        .select({ id: beneficiaries.id })
+        .from(beneficiaries)
+        .where(
+          and(eq(beneficiaries.email, nextEmail), ne(beneficiaries.id, beneficiaryId))
+        );
+      if (conflict) {
+        throw new Error('A beneficiary with this email address already exists.');
+      }
+    }
+  }
+
+  const [updated] = await db
+    .update(beneficiaries)
+    .set({
+      fullName: updates.fullName?.trim() || existing.fullName,
+      dateOfBirth: updates.dateOfBirth || existing.dateOfBirth,
+      gender: updates.gender || existing.gender,
+      guardianName:
+        updates.guardianName !== undefined
+          ? updates.guardianName?.trim() || null
+          : existing.guardianName,
+      phone:
+        updates.phone !== undefined
+          ? updates.phone?.trim() || null
+          : existing.phone,
+      email: nextEmail,
+      district: updates.district?.trim() || existing.district,
+      state: updates.state?.trim() || existing.state,
+      educationLevel: updates.educationLevel || existing.educationLevel,
+      householdIncomeBand:
+        updates.householdIncomeBand || existing.householdIncomeBand,
+      status: updates.status || existing.status,
+      registrationStatus:
+        updates.registrationStatus || existing.registrationStatus,
+      updatedAt: new Date(),
+    })
+    .where(eq(beneficiaries.id, beneficiaryId))
+    .returning();
+
+  await db.insert(lifecycleEvents).values({
+    beneficiaryId,
+    programId: null,
+    eventType: 'Profile Updated',
+    title: 'Beneficiary Profile Updated',
+    notes: 'Profile details updated by administrator.',
+    eventDate: new Date().toISOString().slice(0, 10),
+    recordedBy: updates.recordedBy,
+  });
+
+  return updated;
+}
+
+export async function approveBeneficiaryRegistration(
+  beneficiaryId: number,
+  recordedBy: string
+) {
+  const [existing] = await db
+    .select()
+    .from(beneficiaries)
+    .where(eq(beneficiaries.id, beneficiaryId));
+
+  if (!existing) {
+    throw new Error('Beneficiary not found.');
+  }
+
+  const [updated] = await db
+    .update(beneficiaries)
+    .set({
+      registrationStatus: 'Approved',
+      updatedAt: new Date(),
+    })
+    .where(eq(beneficiaries.id, beneficiaryId))
+    .returning();
+
+  await db.insert(lifecycleEvents).values({
+    beneficiaryId,
+    programId: null,
+    eventType: 'Registration Approved',
+    title: 'Beneficiary Registration Approved',
+    notes: `Unified Nirmaan ID ${existing.nirmaanId} approved for lifecycle tracking.`,
+    eventDate: new Date().toISOString().slice(0, 10),
+    recordedBy,
+  });
+
+  return updated;
+}
+
+export async function getRegistrySummary() {
+  const [counts] = await db
+    .select({
+      totalBeneficiaries: sql<number>`count(*)::int`,
+      activeCount: sql<number>`count(*) filter (where ${beneficiaries.status} = 'Active')::int`,
+      transitionReadyCount: sql<number>`count(*) filter (where ${beneficiaries.status} = 'Transition Ready')::int`,
+      placedCount: sql<number>`count(*) filter (where ${beneficiaries.status} = 'Placed')::int`,
+      pendingApprovals: sql<number>`count(*) filter (where ${beneficiaries.registrationStatus} = 'Pending Approval')::int`,
+    })
+    .from(beneficiaries);
+
+  const districtRows = await db
+    .selectDistinct({ district: beneficiaries.district })
+    .from(beneficiaries)
+    .orderBy(beneficiaries.district);
+
+  return {
+    totalBeneficiaries: counts?.totalBeneficiaries || 0,
+    activeCount: counts?.activeCount || 0,
+    transitionReadyCount: counts?.transitionReadyCount || 0,
+    placedCount: counts?.placedCount || 0,
+    pendingApprovals: counts?.pendingApprovals || 0,
+    districts: districtRows.map((d) => d.district),
+  };
+}
+
+export async function getBeneficiarySelfService(beneficiaryId: number) {
+  const [person] = await db
+    .select({
+      id: beneficiaries.id,
+      nirmaanId: beneficiaries.nirmaanId,
+      fullName: beneficiaries.fullName,
+      dateOfBirth: beneficiaries.dateOfBirth,
+      gender: beneficiaries.gender,
+      guardianName: beneficiaries.guardianName,
+      phone: beneficiaries.phone,
+      email: beneficiaries.email,
+      district: beneficiaries.district,
+      state: beneficiaries.state,
+      educationLevel: beneficiaries.educationLevel,
+      householdIncomeBand: beneficiaries.householdIncomeBand,
+      currentStage: beneficiaries.currentStage,
+      status: beneficiaries.status,
+      registrationStatus: beneficiaries.registrationStatus,
+    })
+    .from(beneficiaries)
+    .where(eq(beneficiaries.id, beneficiaryId));
+
+  if (!person) return null;
+
+  const myEnrollments = await db
+    .select({
+      id: enrollments.id,
+      beneficiaryId: enrollments.beneficiaryId,
+      programId: enrollments.programId,
+      programCode: programs.code,
+      programName: programs.name,
+      stageOrder: programs.stageOrder,
+      category: programs.category,
+      programDescription: programs.description,
+      cohort: enrollments.cohort,
+      centerName: enrollments.centerName,
+      enrolledDate: enrollments.enrolledDate,
+      exitDate: enrollments.exitDate,
+      enrollmentStatus: enrollments.enrollmentStatus,
+      attendancePct: enrollments.attendancePct,
+      assessmentScore: enrollments.assessmentScore,
+      outcomeSummary: enrollments.outcomeSummary,
+    })
+    .from(enrollments)
+    .innerJoin(programs, eq(enrollments.programId, programs.id))
+    .where(eq(enrollments.beneficiaryId, beneficiaryId))
+    .orderBy(programs.stageOrder, enrollments.enrolledDate);
+
+  const enrolledProgramIds = Array.from(new Set(myEnrollments.map((e) => e.programId)));
+  const myPrograms =
+    enrolledProgramIds.length > 0
+      ? await db
+          .select({
+            id: programs.id,
+            code: programs.code,
+            name: programs.name,
+            stageOrder: programs.stageOrder,
+            category: programs.category,
+            minAge: programs.minAge,
+            maxAge: programs.maxAge,
+            description: programs.description,
+            nextProgramCode: programs.nextProgramCode,
+            eligibilityCriteria: programs.eligibilityCriteria,
+          })
+          .from(programs)
+          .where(inArray(programs.id, enrolledProgramIds))
+          .orderBy(programs.stageOrder)
+      : [];
+
+  const myEvents = await db
+    .select({
+      id: lifecycleEvents.id,
+      beneficiaryId: lifecycleEvents.beneficiaryId,
+      programId: lifecycleEvents.programId,
+      programName: programs.name,
+      eventType: lifecycleEvents.eventType,
+      title: lifecycleEvents.title,
+      notes: lifecycleEvents.notes,
+      eventDate: lifecycleEvents.eventDate,
+    })
+    .from(lifecycleEvents)
+    .leftJoin(programs, eq(lifecycleEvents.programId, programs.id))
+    .where(
+      and(
+        eq(lifecycleEvents.beneficiaryId, beneficiaryId),
+        ne(lifecycleEvents.eventType, 'Account Linked'),
+        ne(lifecycleEvents.eventType, 'Account Unlinked')
+      )
+    )
+    .orderBy(desc(lifecycleEvents.eventDate), desc(lifecycleEvents.id));
+
+  return {
+    profile: {
+      ...person,
+      age: calculateAge(person.dateOfBirth),
+    },
+    enrollments: myEnrollments,
+    programs: myPrograms,
+    events: myEvents,
+  };
 }

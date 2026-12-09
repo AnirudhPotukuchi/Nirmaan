@@ -1,11 +1,53 @@
 import { useState } from 'react';
-import { ArrowRight, BookOpen, ShieldCheck } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  ClipboardList,
+  GraduationCap,
+  Shield,
+  ShieldCheck,
+} from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext.tsx';
+import type { AppRole } from '../types.ts';
 import { PWAInstallButton } from './PWAInstallButton.tsx';
+
+const PORTAL_OPTIONS: Array<{
+  role: AppRole;
+  label: string;
+  summary: string;
+  icon: typeof Shield;
+}> = [
+  {
+    role: 'ADMIN',
+    label: 'Admin',
+    summary:
+      'Full platform access: approvals, enrollments, transitions, reports, and user role management.',
+    icon: Shield,
+  },
+  {
+    role: 'REGISTRY',
+    label: 'Registry',
+    summary:
+      'Shared beneficiary directory, dossiers, transition tracking, and submitting new registrations.',
+    icon: ClipboardList,
+  },
+  {
+    role: 'BENEFICIARY',
+    label: 'Beneficiary',
+    summary:
+      'Personal Nirmaan ID portal: view your enrolled programs, progress, and learning history.',
+    icon: GraduationCap,
+  },
+];
 
 export function SignInView() {
   const { signInWithGoogle, authError } = useAuth();
   const [imgError, setImgError] = useState(false);
+  const [selectedPortal, setSelectedPortal] = useState<AppRole>('ADMIN');
+
+  const activePortal =
+    PORTAL_OPTIONS.find((opt) => opt.role === selectedPortal) ||
+    PORTAL_OPTIONS[0];
 
   return (
     <div className="min-h-screen flex flex-col lg:grid lg:grid-cols-12 items-stretch">
@@ -43,13 +85,46 @@ export function SignInView() {
           </p>
 
           <div className="space-y-4">
+            <div className="space-y-2.5">
+              <div
+                className="grid grid-cols-3 gap-1 p-1 bg-[#EAF2EE] border border-[#D4E2DA] rounded-xl"
+                role="tablist"
+                aria-label="Select user portal"
+              >
+                {PORTAL_OPTIONS.map((opt) => {
+                  const Icon = opt.icon;
+                  const active = selectedPortal === opt.role;
+                  return (
+                    <button
+                      key={opt.role}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setSelectedPortal(opt.role)}
+                      className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#092E26] text-white shadow-xs'
+                          : 'text-[#355246] hover:text-[#092E26] hover:bg-white/60'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-[#355246] bg-[#F5FAF7] border border-[#D4E2DA] rounded-lg px-3.5 py-2.5 leading-relaxed">
+                {activePortal.summary}
+              </p>
+            </div>
+
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={signInWithGoogle}
+                onClick={() => signInWithGoogle(selectedPortal)}
                 className="inline-flex items-center justify-center gap-3 px-6 py-3 min-h-[44px] bg-[#092E26] hover:bg-[#0D4035] text-white text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#092E26]"
               >
-                <span>Sign in with Google</span>
+                <span>Sign in with Google ({activePortal.label})</span>
                 <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
               </button>
 
@@ -68,7 +143,7 @@ export function SignInView() {
                 aria-hidden="true"
               />
               <span>
-                Authenticated access for Nirmaan program coordinators and field leads
+                Opens Google account chooser; workspace access is enforced by your assigned role in Nirmaan One.
               </span>
             </div>
           </div>

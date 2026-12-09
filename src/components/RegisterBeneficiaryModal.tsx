@@ -1,61 +1,103 @@
 import { useState, FormEvent } from 'react';
 import { X } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
+import {
+  ALLOWED_EDUCATION_LEVELS,
+  ALLOWED_GENDERS,
+  ALLOWED_INCOME_BANDS,
+  validateBeneficiaryRegistrationInput,
+  type BeneficiaryFieldErrors,
+  type BeneficiaryRegistrationFields,
+} from '../lib/validation.ts';
 import type { Program } from '../types.ts';
 
 interface RegisterBeneficiaryModalProps {
   programs: Program[];
   onClose: () => void;
   onCreated: () => void;
+  requiresApproval?: boolean;
 }
 
 export function RegisterBeneficiaryModal({
   programs,
   onClose,
   onCreated,
+  requiresApproval = false,
 }: RegisterBeneficiaryModalProps) {
+  const today = new Date().toISOString().slice(0, 10);
+
   const [fullName, setFullName] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('2009-06-15');
-  const [gender, setGender] = useState('Female');
+  const [gender, setGender] = useState<string>('Female');
   const [guardianName, setGuardianName] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [district, setDistrict] = useState('Hyderabad');
   const [state, setState] = useState('Telangana');
-  const [educationLevel, setEducationLevel] = useState('Grade 10 Completed');
-  const [householdIncomeBand, setHouseholdIncomeBand] = useState('Below ₹1.5L / yr');
+  const [educationLevel, setEducationLevel] = useState<string>('Grade 10 Completed');
+  const [householdIncomeBand, setHouseholdIncomeBand] = useState<string>('Below ₹1.5L / yr');
   const [initialProgramCode, setInitialProgramCode] = useState(
     programs[0]?.code || 'SCH-ADOPT'
   );
   const [cohort, setCohort] = useState('2026-27 Cohort');
   const [centerName, setCenterName] = useState('ZPHS Madhapur, Hyderabad');
-  const [enrolledDate, setEnrolledDate] = useState(
-    new Date().toISOString().slice(0, 10)
-  );
+  const [enrolledDate, setEnrolledDate] = useState(today);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<BeneficiaryFieldErrors>({});
+
+  const clearFieldError = (field: keyof BeneficiaryRegistrationFields) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const inputClass = (field: keyof BeneficiaryRegistrationFields, extra = '') =>
+    `w-full px-3 py-2 text-sm border rounded-lg focus:outline-none ${
+      fieldErrors[field]
+        ? 'border-red-500 bg-red-50/40 focus:border-red-600'
+        : 'border-slate-300 focus:border-emerald-700'
+    } ${extra}`.trim();
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setSubmitting(true);
     setError(null);
+
+    const validation = validateBeneficiaryRegistrationInput(
+      {
+        fullName,
+        dateOfBirth,
+        gender,
+        guardianName,
+        phone,
+        email,
+        district,
+        state,
+        educationLevel,
+        householdIncomeBand,
+        initialProgramCode,
+        cohort,
+        centerName,
+        enrolledDate,
+      },
+      programs.map((p) => p.code)
+    );
+
+    if (!validation.valid) {
+      setFieldErrors(validation.errors);
+      setError('Please fix the highlighted validation errors before submitting.');
+      return;
+    }
+
+    setFieldErrors({});
+    setSubmitting(true);
     try {
       await apiFetch('/api/beneficiaries', {
         method: 'POST',
-        body: JSON.stringify({
-          fullName,
-          dateOfBirth,
-          gender,
-          guardianName,
-          phone,
-          district,
-          state,
-          educationLevel,
-          householdIncomeBand,
-          initialProgramCode,
-          cohort,
-          centerName,
-          enrolledDate,
-        }),
+        body: JSON.stringify(validation.sanitized),
       });
       onCreated();
       onClose();
@@ -98,7 +140,12 @@ export function RegisterBeneficiaryModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-5">
+          {requiresApproval && (
+            <div className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-4 py-2.5">
+              Registry submissions are saved as <strong>Pending Approval</strong> until reviewed and approved by an Administrator.
+            </div>
+          )}
           {error && (
             <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-2.5">
               {error}
@@ -113,11 +160,18 @@ export function RegisterBeneficiaryModal({
               <input
                 type="text"
                 required
+                maxLength={100}
                 value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
+                onChange={(e) => {
+                  setFullName(e.target.value);
+                  clearFieldError('fullName');
+                }}
                 placeholder="e.g. Aarav Kulkarni"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-700"
+                className={inputClass('fullName')}
               />
+              {fieldErrors.fullName && (
+                <p className="text-xs text-red-600 mt-1">{fieldErrors.fullName}</p>
+              )}
             </div>
 
             <div>
@@ -127,10 +181,17 @@ export function RegisterBeneficiaryModal({
               <input
                 type="date"
                 required
+                max={today}
                 value={dateOfBirth}
-                onChange={(e) => setDateOfBirth(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono tabular-nums focus:outline-none focus:border-emerald-700"
+                onChange={(e) => {
+                  setDateOfBirth(e.target.value);
+                  clearFieldError('dateOfBirth');
+                }}
+                className={inputClass('dateOfBirth', 'font-mono tabular-nums')}
               />
+              {fieldErrors.dateOfBirth && (
+                <p className="text-xs text-red-600 mt-1">{fieldErrors.dateOfBirth}</p>
+              )}
             </div>
 
             <div>
@@ -139,13 +200,21 @@ export function RegisterBeneficiaryModal({
               </label>
               <select
                 value={gender}
-                onChange={(e) => setGender(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-emerald-700"
+                onChange={(e) => {
+                  setGender(e.target.value);
+                  clearFieldError('gender');
+                }}
+                className={inputClass('gender', 'bg-white')}
               >
-                <option value="Female">Female</option>
-                <option value="Male">Male</option>
-                <option value="Other">Other</option>
+                {ALLOWED_GENDERS.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
               </select>
+              {fieldErrors.gender && (
+                <p className="text-xs text-red-600 mt-1">{fieldErrors.gender}</p>
+              )}
             </div>
 
             <div>
@@ -154,16 +223,23 @@ export function RegisterBeneficiaryModal({
               </label>
               <select
                 value={educationLevel}
-                onChange={(e) => setEducationLevel(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-emerald-700"
+                onChange={(e) => {
+                  setEducationLevel(e.target.value);
+                  clearFieldError('educationLevel');
+                }}
+                className={inputClass('educationLevel', 'bg-white')}
               >
-                <option value="Grade 8">Grade 8</option>
-                <option value="Grade 9">Grade 9</option>
-                <option value="Grade 10 Completed">Grade 10 Completed</option>
-                <option value="Grade 12 Completed">Grade 12 Completed</option>
-                <option value="ITI / Diploma">ITI / Diploma</option>
-                <option value="Graduate">Graduate</option>
+                {ALLOWED_EDUCATION_LEVELS.map((lvl) => (
+                  <option key={lvl} value={lvl}>
+                    {lvl}
+                  </option>
+                ))}
               </select>
+              {fieldErrors.educationLevel && (
+                <p className="text-xs text-red-600 mt-1">
+                  {fieldErrors.educationLevel}
+                </p>
+              )}
             </div>
 
             <div>
@@ -172,11 +248,20 @@ export function RegisterBeneficiaryModal({
               </label>
               <input
                 type="text"
+                maxLength={100}
                 value={guardianName}
-                onChange={(e) => setGuardianName(e.target.value)}
+                onChange={(e) => {
+                  setGuardianName(e.target.value);
+                  clearFieldError('guardianName');
+                }}
                 placeholder="Optional"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-700"
+                className={inputClass('guardianName')}
               />
+              {fieldErrors.guardianName && (
+                <p className="text-xs text-red-600 mt-1">
+                  {fieldErrors.guardianName}
+                </p>
+              )}
             </div>
 
             <div>
@@ -184,12 +269,42 @@ export function RegisterBeneficiaryModal({
                 Contact Phone
               </label>
               <input
-                type="text"
+                type="tel"
+                maxLength={20}
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+91 98..."
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono focus:outline-none focus:border-emerald-700"
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  clearFieldError('phone');
+                }}
+                placeholder="+91 98480 11204"
+                className={inputClass('phone', 'font-mono')}
               />
+              {fieldErrors.phone && (
+                <p className="text-xs text-red-600 mt-1">{fieldErrors.phone}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Login Email (Beneficiary Portal)
+              </label>
+              <input
+                type="email"
+                maxLength={160}
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  clearFieldError('email');
+                }}
+                placeholder="student@gmail.com (optional)"
+                className={inputClass('email')}
+              />
+              <p className="text-[11px] text-slate-500 mt-1">
+                Once approved, the beneficiary can sign in as Beneficiary using this Google email.
+              </p>
+              {fieldErrors.email && (
+                <p className="text-xs text-red-600 mt-1">{fieldErrors.email}</p>
+              )}
             </div>
 
             <div>
@@ -199,10 +314,17 @@ export function RegisterBeneficiaryModal({
               <input
                 type="text"
                 required
+                maxLength={80}
                 value={district}
-                onChange={(e) => setDistrict(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-700"
+                onChange={(e) => {
+                  setDistrict(e.target.value);
+                  clearFieldError('district');
+                }}
+                className={inputClass('district')}
               />
+              {fieldErrors.district && (
+                <p className="text-xs text-red-600 mt-1">{fieldErrors.district}</p>
+              )}
             </div>
 
             <div>
@@ -212,10 +334,17 @@ export function RegisterBeneficiaryModal({
               <input
                 type="text"
                 required
+                maxLength={80}
                 value={state}
-                onChange={(e) => setState(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-700"
+                onChange={(e) => {
+                  setState(e.target.value);
+                  clearFieldError('state');
+                }}
+                className={inputClass('state')}
               />
+              {fieldErrors.state && (
+                <p className="text-xs text-red-600 mt-1">{fieldErrors.state}</p>
+              )}
             </div>
 
             <div>
@@ -224,13 +353,23 @@ export function RegisterBeneficiaryModal({
               </label>
               <select
                 value={householdIncomeBand}
-                onChange={(e) => setHouseholdIncomeBand(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-emerald-700"
+                onChange={(e) => {
+                  setHouseholdIncomeBand(e.target.value);
+                  clearFieldError('householdIncomeBand');
+                }}
+                className={inputClass('householdIncomeBand', 'bg-white')}
               >
-                <option value="Below ₹1.5L / yr">Below ₹1.5L / yr</option>
-                <option value="₹1.5L – ₹3.0L / yr">₹1.5L – ₹3.0L / yr</option>
-                <option value="Above ₹3.0L / yr">Above ₹3.0L / yr</option>
+                {ALLOWED_INCOME_BANDS.map((band) => (
+                  <option key={band} value={band}>
+                    {band}
+                  </option>
+                ))}
               </select>
+              {fieldErrors.householdIncomeBand && (
+                <p className="text-xs text-red-600 mt-1">
+                  {fieldErrors.householdIncomeBand}
+                </p>
+              )}
             </div>
 
             <div>
@@ -239,8 +378,11 @@ export function RegisterBeneficiaryModal({
               </label>
               <select
                 value={initialProgramCode}
-                onChange={(e) => setInitialProgramCode(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-emerald-700"
+                onChange={(e) => {
+                  setInitialProgramCode(e.target.value);
+                  clearFieldError('initialProgramCode');
+                }}
+                className={inputClass('initialProgramCode', 'bg-white')}
               >
                 {programs.map((p) => (
                   <option key={p.id} value={p.code}>
@@ -248,6 +390,11 @@ export function RegisterBeneficiaryModal({
                   </option>
                 ))}
               </select>
+              {fieldErrors.initialProgramCode && (
+                <p className="text-xs text-red-600 mt-1">
+                  {fieldErrors.initialProgramCode}
+                </p>
+              )}
             </div>
 
             <div>
@@ -257,10 +404,17 @@ export function RegisterBeneficiaryModal({
               <input
                 type="text"
                 required
+                maxLength={80}
                 value={cohort}
-                onChange={(e) => setCohort(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-700"
+                onChange={(e) => {
+                  setCohort(e.target.value);
+                  clearFieldError('cohort');
+                }}
+                className={inputClass('cohort')}
               />
+              {fieldErrors.cohort && (
+                <p className="text-xs text-red-600 mt-1">{fieldErrors.cohort}</p>
+              )}
             </div>
 
             <div>
@@ -270,10 +424,17 @@ export function RegisterBeneficiaryModal({
               <input
                 type="text"
                 required
+                maxLength={120}
                 value={centerName}
-                onChange={(e) => setCenterName(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-700"
+                onChange={(e) => {
+                  setCenterName(e.target.value);
+                  clearFieldError('centerName');
+                }}
+                className={inputClass('centerName')}
               />
+              {fieldErrors.centerName && (
+                <p className="text-xs text-red-600 mt-1">{fieldErrors.centerName}</p>
+              )}
             </div>
 
             <div>
@@ -283,10 +444,19 @@ export function RegisterBeneficiaryModal({
               <input
                 type="date"
                 required
+                min="2000-01-01"
                 value={enrolledDate}
-                onChange={(e) => setEnrolledDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono tabular-nums focus:outline-none focus:border-emerald-700"
+                onChange={(e) => {
+                  setEnrolledDate(e.target.value);
+                  clearFieldError('enrolledDate');
+                }}
+                className={inputClass('enrolledDate', 'font-mono tabular-nums')}
               />
+              {fieldErrors.enrolledDate && (
+                <p className="text-xs text-red-600 mt-1">
+                  {fieldErrors.enrolledDate}
+                </p>
+              )}
             </div>
           </div>
 
@@ -303,7 +473,11 @@ export function RegisterBeneficiaryModal({
               disabled={submitting}
               className="px-5 py-2 text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
             >
-              {submitting ? 'Registering...' : 'Create Unified Record'}
+              {submitting
+                ? 'Registering...'
+                : requiresApproval
+                ? 'Submit for Approval'
+                : 'Create Unified Record'}
             </button>
           </div>
         </form>

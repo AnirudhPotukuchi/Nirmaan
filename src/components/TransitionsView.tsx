@@ -16,6 +16,7 @@ interface TransitionsViewProps {
   onPageChange: (nextPage: number) => void;
   onRefresh: () => void;
   onSelectBeneficiary: (id: number) => void;
+  readOnly?: boolean;
 }
 
 export function TransitionsView({
@@ -30,6 +31,7 @@ export function TransitionsView({
   onPageChange,
   onRefresh,
   onSelectBeneficiary,
+  readOnly = false,
 }: TransitionsViewProps) {
   const [scanning, setScanning] = useState(false);
   const [scanMsg, setScanMsg] = useState<string | null>(null);
@@ -113,18 +115,20 @@ export function TransitionsView({
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={handleRunScan}
-          disabled={scanning}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-[#092E26] hover:bg-[#0D4035] disabled:opacity-50 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
-        >
-          <RefreshCw
-            className={`w-3.5 h-3.5 ${scanning ? 'animate-spin' : ''}`}
-            aria-hidden="true"
-          />
-          <span>{scanning ? 'Scanning Records...' : 'Evaluate Eligibility'}</span>
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={handleRunScan}
+            disabled={scanning}
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-[#092E26] hover:bg-[#0D4035] disabled:opacity-50 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${scanning ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span>{scanning ? 'Scanning Records...' : 'Evaluate Eligibility'}</span>
+          </button>
+        )}
       </div>
 
       {scanMsg && (
@@ -155,7 +159,9 @@ export function TransitionsView({
               No transitions in {statusFilter}
             </h3>
             <p className="text-sm text-slate-500 mt-1">
-              Click Evaluate Eligibility to check completed School Adoption or Skill Development records for next-stage readiness.
+              {readOnly
+                ? 'No transition recommendations currently match this status filter.'
+                : 'Click Evaluate Eligibility to check completed School Adoption or Skill Development records for next-stage readiness.'}
             </p>
           </div>
         ) : (
@@ -215,8 +221,9 @@ export function TransitionsView({
                       </p>
                     </div>
 
-                    {(tr.status === 'Pending Review' ||
-                      tr.status === 'Referred') && (
+                    {!readOnly &&
+                      (tr.status === 'Pending Review' ||
+                        tr.status === 'Referred') && (
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <button
                           type="button"
@@ -253,7 +260,7 @@ export function TransitionsView({
                     )}
                   </div>
 
-                  {enrollingId === tr.id && (
+                  {!readOnly && enrollingId === tr.id && (
                     <div className="mt-4 pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-end gap-3">
                       <div className="flex-1 w-full">
                         <label className="block text-xs font-medium text-slate-700 mb-1">

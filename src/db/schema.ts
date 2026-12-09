@@ -13,7 +13,10 @@ export const users = pgTable('users', {
   uid: text('uid').notNull().unique(),
   email: text('email').notNull(),
   name: text('name'),
-  role: text('role').notNull().default('coordinator'),
+  role: text('role').notNull().default('BENEFICIARY'),
+  accountStatus: text('account_status').notNull().default('Active'),
+  roleAssignedBy: text('role_assigned_by'),
+  roleAssignedAt: timestamp('role_assigned_at'),
   createdAt: timestamp('created_at').defaultNow(),
 });
 
@@ -41,12 +44,15 @@ export const beneficiaries = pgTable(
     gender: text('gender').notNull(),
     guardianName: text('guardian_name'),
     phone: text('phone'),
+    email: text('email').unique(),
     district: text('district').notNull(),
     state: text('state').notNull(),
     educationLevel: text('education_level').notNull(),
     householdIncomeBand: text('household_income_band').notNull(),
     currentStage: text('current_stage').notNull(),
     status: text('status').notNull().default('Active'),
+    registrationStatus: text('registration_status').notNull().default('Approved'),
+    firebaseUid: text('firebase_uid').unique(),
     createdByUid: text('created_by_uid'),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),
@@ -137,6 +143,22 @@ export const lifecycleEvents = pgTable(
       t.id
     ),
   ]
+);
+
+export const auditLogs = pgTable(
+  'audit_logs',
+  {
+    id: serial('id').primaryKey(),
+    actorUid: text('actor_uid').notNull(),
+    actorEmail: text('actor_email').notNull(),
+    actorRole: text('actor_role').notNull(),
+    action: text('action').notNull(),
+    targetType: text('target_type').notNull(),
+    targetId: text('target_id').notNull(),
+    details: text('details'),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (t) => [index('idx_audit_logs_created').on(t.createdAt, t.id)]
 );
 
 export const beneficiariesRelations = relations(beneficiaries, ({ many }) => ({
