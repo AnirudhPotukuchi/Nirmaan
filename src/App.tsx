@@ -414,9 +414,9 @@ function Workspace() {
             className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <img
-              src="/pwa-192x192.png"
-              alt="Nirmaan One"
-              className="w-8 h-8 rounded-md bg-white p-0.5 shrink-0 object-contain"
+              src="/assets/aistudio/image.png"
+              alt="Nirmaan.org"
+              className="h-9 w-auto rounded-md bg-white px-2 py-0.5 shrink-0 object-contain"
             />
             <span className="font-display text-base sm:text-lg font-bold tracking-tight text-white">
               Nirmaan <span className="text-[#10B0E0]">One</span>
