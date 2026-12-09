@@ -16,6 +16,28 @@ import {
   programs,
   transitionRecommendations,
 } from './schema.ts';
+import {
+  computeRegistrationLockKey,
+  findPotentialDuplicateBeneficiaries,
+  hashGovtIdIdentifier,
+} from './duplicateDetection.ts';
+import {
+  normalizeMobileNumber,
+  normalizeName,
+  type DuplicateCheckResponse,
+} from '../lib/duplicateDetection.ts';
+
+export class DuplicateConflictError extends Error {
+  duplicateResult: DuplicateCheckResponse;
+
+  constructor(duplicateResult: DuplicateCheckResponse) {
+    super(
+      'Potential duplicate beneficiary detected during final registration check. Please review matching records before proceeding.'
+    );
+    this.name = 'DuplicateConflictError';
+    this.duplicateResult = duplicateResult;
+  }
+}
 
 export interface CreateBeneficiaryInput {
   fullName: string;
@@ -40,6 +62,12 @@ export interface CreateBeneficiaryInput {
   registrationStatus?: 'Approved' | 'Pending Approval';
   createdByUid?: string;
   recordedBy: string;
+  duplicateOverride?: {
+    confirmedNew: boolean;
+    reason?: string;
+    acknowledgedCandidateIds?: number[];
+  };
+  onDuplicateEvaluated?: (result: DuplicateCheckResponse) => void;
 }
 
 export interface CreateEnrollmentInput {
@@ -357,85 +385,131 @@ export async function createBeneficiaryWithEnrollment(
   input: CreateBeneficiaryInput
 ) {
   try {
-    const [program] = await db
-      .select()
-      .from(programs)
-      .where(eq(programs.code, input.initialProgramCode));
-
-    if (!program) {
-      throw new Error('Selected program does not exist.');
-    }
-
     const normalizedEmail = input.email?.trim().toLowerCase() || null;
-    if (normalizedEmail) {
-      const [existingEmail] = await db
-        .select({ id: beneficiaries.id })
-        .from(beneficiaries)
-        .where(eq(beneficiaries.email, normalizedEmail));
-      if (existingEmail) {
-        throw new Error('A beneficiary with this email address already exists.');
+    const normName = normalizeName(input.fullName) || null;
+    const normPhone = normalizeMobileNumber(input.phone) || null;
+    const idHash = hashGovtIdIdentifier(input.govtIdType, input.govtIdNumber);
+    const lockKey = computeRegistrationLockKey(input);
+
+    const created = await db.transaction(async (tx) => {
+      // Serialize concurrent registrations for the same identity using a transaction-scoped advisory lock
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(${lockKey})`);
+
+      const [program] = await tx
+        .select()
+        .from(programs)
+        .where(eq(programs.code, input.initialProgramCode));
+
+      if (!program) {
+        throw new Error('Selected program does not exist.');
       }
-    }
 
-    const [{ maxId }] = await db
-      .select({ maxId: sql<number>`coalesce(max(${beneficiaries.id}), 0)::int` })
-      .from(beneficiaries);
+      if (normalizedEmail) {
+        const [existingEmail] = await tx
+          .select({ id: beneficiaries.id })
+          .from(beneficiaries)
+          .where(eq(beneficiaries.email, normalizedEmail));
+        if (existingEmail) {
+          throw new Error('A beneficiary with this email address already exists.');
+        }
+      }
 
-    const nextSeq = 101 + maxId + 1;
-    const nirmaanId = `NRN-${new Date().getFullYear()}-${String(nextSeq).padStart(4, '0')}`;
+      // Server-side authoritative duplicate check inside the locked transaction
+      const duplicateResult = await findPotentialDuplicateBeneficiaries(
+        {
+          fullName: input.fullName,
+          phone: input.phone,
+          dateOfBirth: input.dateOfBirth,
+          gender: input.gender,
+          district: input.district,
+          govtIdType: input.govtIdType,
+          govtIdNumber: input.govtIdNumber,
+        },
+        tx
+      );
+      input.onDuplicateEvaluated?.(duplicateResult);
 
-    const [created] = await db
-      .insert(beneficiaries)
-      .values({
-        nirmaanId,
-        fullName: input.fullName.trim(),
-        dateOfBirth: input.dateOfBirth,
-        gender: input.gender,
-        guardianName: input.guardianName?.trim() || null,
-        phone: input.phone?.trim() || null,
-        email: normalizedEmail,
-        district: input.district.trim(),
-        state: input.state.trim(),
-        educationLevel: input.educationLevel,
-        householdIncomeBand: input.householdIncomeBand,
-        govtIdType: input.govtIdType?.trim() || null,
-        govtIdNumber: input.govtIdNumber?.trim() || null,
-        govtIdProofName: input.govtIdProofName?.trim() || null,
-        govtIdProofMime: input.govtIdProofMime?.trim() || null,
-        govtIdProofData: input.govtIdProofData?.trim() || null,
-        currentStage: program.name,
-        status: 'Active',
-        registrationStatus: input.registrationStatus || 'Approved',
-        createdByUid: input.createdByUid || null,
-      })
-      .returning();
+      if (duplicateResult.hasDuplicates) {
+        const ackIds = new Set(
+          input.duplicateOverride?.acknowledgedCandidateIds || []
+        );
+        const allAcknowledged =
+          input.duplicateOverride?.confirmedNew === true &&
+          duplicateResult.matches.every((m) => ackIds.has(m.beneficiaryId));
 
-    await db.insert(enrollments).values({
-      beneficiaryId: created.id,
-      programId: program.id,
-      cohort: input.cohort.trim(),
-      centerName: input.centerName.trim(),
-      enrolledDate: input.enrolledDate,
-      enrollmentStatus: 'Active',
-      attendancePct: 95,
-    });
+        if (!allAcknowledged) {
+          throw new DuplicateConflictError(duplicateResult);
+        }
+      }
 
-    await db.insert(lifecycleEvents).values({
-      beneficiaryId: created.id,
-      programId: program.id,
-      eventType: 'Enrollment',
-      title: `Unified ID Created & Enrolled in ${program.name}`,
-      notes: `Assigned ${nirmaanId} at ${input.centerName.trim()} (${input.cohort.trim()}).${
-        input.registrationStatus === 'Pending Approval'
-          ? ' Submitted by Registry — pending Administrator approval.'
-          : ''
-      }`,
-      eventDate: input.enrolledDate,
-      recordedBy: input.recordedBy,
+      const [{ maxId }] = await tx
+        .select({ maxId: sql<number>`coalesce(max(${beneficiaries.id}), 0)::int` })
+        .from(beneficiaries);
+
+      const nextSeq = 101 + maxId + 1;
+      const nirmaanId = `NRN-${new Date().getFullYear()}-${String(nextSeq).padStart(4, '0')}`;
+
+      const [inserted] = await tx
+        .insert(beneficiaries)
+        .values({
+          nirmaanId,
+          fullName: input.fullName.trim(),
+          dateOfBirth: input.dateOfBirth,
+          gender: input.gender,
+          guardianName: input.guardianName?.trim() || null,
+          phone: input.phone?.trim() || null,
+          email: normalizedEmail,
+          district: input.district.trim(),
+          state: input.state.trim(),
+          educationLevel: input.educationLevel,
+          householdIncomeBand: input.householdIncomeBand,
+          govtIdType: input.govtIdType?.trim() || null,
+          govtIdNumber: input.govtIdNumber?.trim() || null,
+          govtIdProofName: input.govtIdProofName?.trim() || null,
+          govtIdProofMime: input.govtIdProofMime?.trim() || null,
+          govtIdProofData: input.govtIdProofData?.trim() || null,
+          normalizedName: normName,
+          normalizedPhone: normPhone,
+          govtIdNumberHash: idHash,
+          currentStage: program.name,
+          status: 'Active',
+          registrationStatus: input.registrationStatus || 'Approved',
+          createdByUid: input.createdByUid || null,
+        })
+        .returning();
+
+      await tx.insert(enrollments).values({
+        beneficiaryId: inserted.id,
+        programId: program.id,
+        cohort: input.cohort.trim(),
+        centerName: input.centerName.trim(),
+        enrolledDate: input.enrolledDate,
+        enrollmentStatus: 'Active',
+        attendancePct: 95,
+      });
+
+      await tx.insert(lifecycleEvents).values({
+        beneficiaryId: inserted.id,
+        programId: program.id,
+        eventType: 'Enrollment',
+        title: `Unified ID Created & Enrolled in ${program.name}`,
+        notes: `Assigned ${nirmaanId} at ${input.centerName.trim()} (${input.cohort.trim()}).${
+          input.registrationStatus === 'Pending Approval'
+            ? ' Submitted by Registry — pending Administrator approval.'
+            : ''
+        }`,
+        eventDate: input.enrolledDate,
+        recordedBy: input.recordedBy,
+      });
+
+      return inserted;
     });
 
     return created;
   } catch (error) {
+    if (error instanceof DuplicateConflictError) {
+      throw error;
+    }
     if (
       error instanceof Error &&
       (error.message.includes('already exists') ||
@@ -1447,20 +1521,23 @@ export async function updateBeneficiaryProfile(
     }
   }
 
+  const nextFullName = updates.fullName?.trim() || existing.fullName;
+  const nextPhone =
+    updates.phone !== undefined ? updates.phone?.trim() || null : existing.phone;
+
   const [updated] = await db
     .update(beneficiaries)
     .set({
-      fullName: updates.fullName?.trim() || existing.fullName,
+      fullName: nextFullName,
+      normalizedName: normalizeName(nextFullName) || null,
       dateOfBirth: updates.dateOfBirth || existing.dateOfBirth,
       gender: updates.gender || existing.gender,
       guardianName:
         updates.guardianName !== undefined
           ? updates.guardianName?.trim() || null
           : existing.guardianName,
-      phone:
-        updates.phone !== undefined
-          ? updates.phone?.trim() || null
-          : existing.phone,
+      phone: nextPhone,
+      normalizedPhone: normalizeMobileNumber(nextPhone) || null,
       email: nextEmail,
       district: updates.district?.trim() || existing.district,
       state: updates.state?.trim() || existing.state,

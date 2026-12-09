@@ -1,4 +1,6 @@
 import { createPool } from './index.ts';
+import { hashGovtIdIdentifier } from './duplicateDetection.ts';
+import { normalizeMobileNumber, normalizeName } from '../lib/duplicateDetection.ts';
 
 async function migrateRbac() {
   const pool = createPool();
@@ -16,6 +18,13 @@ async function migrateRbac() {
     `ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS govt_id_proof_name text`,
     `ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS govt_id_proof_mime text`,
     `ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS govt_id_proof_data text`,
+    `ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS normalized_name text`,
+    `ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS normalized_phone text`,
+    `ALTER TABLE beneficiaries ADD COLUMN IF NOT EXISTS govt_id_number_hash text`,
+    `CREATE INDEX IF NOT EXISTS idx_beneficiaries_dob ON beneficiaries USING btree (date_of_birth)`,
+    `CREATE INDEX IF NOT EXISTS idx_beneficiaries_norm_phone ON beneficiaries USING btree (normalized_phone)`,
+    `CREATE INDEX IF NOT EXISTS idx_beneficiaries_norm_name ON beneficiaries USING btree (normalized_name)`,
+    `CREATE INDEX IF NOT EXISTS idx_beneficiaries_govt_id_hash ON beneficiaries USING btree (govt_id_number_hash)`,
     `DO $$ BEGIN
        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'beneficiaries_firebase_uid_unique') THEN
          ALTER TABLE beneficiaries ADD CONSTRAINT beneficiaries_firebase_uid_unique UNIQUE (firebase_uid);
@@ -64,7 +73,29 @@ async function migrateRbac() {
     await pool.query(sql);
   }
 
-  console.log('Non-destructive RBAC migration applied cleanly.');
+  // Backfill normalized search & hash columns cleanly for existing records
+  const existing = await pool.query<{
+    id: number;
+    full_name: string;
+    phone: string | null;
+    govt_id_type: string | null;
+    govt_id_number: string | null;
+  }>(
+    `SELECT id, full_name, phone, govt_id_type, govt_id_number FROM beneficiaries`
+  );
+  for (const row of existing.rows) {
+    const normName = normalizeName(row.full_name) || null;
+    const normPhone = normalizeMobileNumber(row.phone) || null;
+    const idHash = hashGovtIdIdentifier(row.govt_id_type, row.govt_id_number);
+    await pool.query(
+      `UPDATE beneficiaries
+       SET normalized_name = $1, normalized_phone = $2, govt_id_number_hash = $3
+       WHERE id = $4`,
+      [normName, normPhone, idHash, row.id]
+    );
+  }
+
+  console.log('Non-destructive RBAC & duplicate-index migration applied cleanly.');
 }
 
 migrateRbac()

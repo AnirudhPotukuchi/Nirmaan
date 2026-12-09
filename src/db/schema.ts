@@ -54,6 +54,9 @@ export const beneficiaries = pgTable(
     govtIdProofName: text('govt_id_proof_name'),
     govtIdProofMime: text('govt_id_proof_mime'),
     govtIdProofData: text('govt_id_proof_data'),
+    normalizedName: text('normalized_name'),
+    normalizedPhone: text('normalized_phone'),
+    govtIdNumberHash: text('govt_id_number_hash'),
     currentStage: text('current_stage').notNull(),
     status: text('status').notNull().default('Active'),
     registrationStatus: text('registration_status').notNull().default('Approved'),
@@ -68,6 +71,10 @@ export const beneficiaries = pgTable(
     index('idx_beneficiaries_status').on(t.status),
     index('idx_beneficiaries_updated').on(t.updatedAt, t.id),
     index('idx_beneficiaries_name').on(t.fullName),
+    index('idx_beneficiaries_dob').on(t.dateOfBirth),
+    index('idx_beneficiaries_norm_phone').on(t.normalizedPhone),
+    index('idx_beneficiaries_norm_name').on(t.normalizedName),
+    index('idx_beneficiaries_govt_id_hash').on(t.govtIdNumberHash),
   ]
 );
 

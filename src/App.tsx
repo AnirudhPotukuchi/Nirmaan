@@ -718,6 +718,10 @@ function Workspace() {
           programs={programs}
           onClose={() => setShowRegister(false)}
           onCreated={fetchAllData}
+          onSelectExistingBeneficiary={(beneficiaryId) => {
+            setShowRegister(false);
+            setSelectedBeneficiaryId(beneficiaryId);
+          }}
           requiresApproval={role === 'REGISTRY'}
         />
       )}

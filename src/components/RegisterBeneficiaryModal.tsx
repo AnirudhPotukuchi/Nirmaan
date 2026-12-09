@@ -1,6 +1,11 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { FileText, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
-import { apiFetch } from '../lib/api.ts';
+import { ApiError, apiFetch } from '../lib/api.ts';
+import type {
+  DuplicateCandidateMatch,
+  DuplicateCheckResponse,
+} from '../lib/duplicateDetection.ts';
+import { DuplicateWarningModal } from './DuplicateWarningModal.tsx';
 import {
   ALLOWED_EDUCATION_LEVELS,
   ALLOWED_GENDERS,
@@ -19,6 +24,7 @@ interface RegisterBeneficiaryModalProps {
   programs: Program[];
   onClose: () => void;
   onCreated: () => void;
+  onSelectExistingBeneficiary?: (beneficiaryId: number) => void;
   requiresApproval?: boolean;
 }
 
@@ -26,6 +32,7 @@ export function RegisterBeneficiaryModal({
   programs,
   onClose,
   onCreated,
+  onSelectExistingBeneficiary,
   requiresApproval = false,
 }: RegisterBeneficiaryModalProps) {
   const today = new Date().toISOString().slice(0, 10);
@@ -54,7 +61,18 @@ export function RegisterBeneficiaryModal({
   const [govtIdProofData, setGovtIdProofData] = useState('');
   const [govtIdProofSizeLabel, setGovtIdProofSizeLabel] = useState('');
   const proofInputRef = useRef<HTMLInputElement | null>(null);
+  const formScrollRef = useRef<HTMLFormElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const scrollModalToTop = () => {
+    formScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const [checkingDuplicates, setCheckingDuplicates] = useState(false);
+  const [submittingOverride, setSubmittingOverride] = useState(false);
+  const [duplicateWarning, setDuplicateWarning] =
+    useState<DuplicateCheckResponse | null>(null);
+  const [pendingPayload, setPendingPayload] =
+    useState<BeneficiaryRegistrationFields | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<BeneficiaryFieldErrors>({});
 
@@ -138,6 +156,45 @@ export function RegisterBeneficiaryModal({
         : 'border-slate-300 focus:border-[#184078]'
     } ${extra}`.trim();
 
+  const submitRegistration = async (
+    payload: BeneficiaryRegistrationFields,
+    duplicateOverride?: {
+      confirmedNew: boolean;
+      reason?: string;
+      acknowledgedCandidateIds: number[];
+    }
+  ) => {
+    try {
+      await apiFetch('/api/beneficiaries', {
+        method: 'POST',
+        body: JSON.stringify(
+          duplicateOverride ? { ...payload, duplicateOverride } : payload
+        ),
+      });
+      setDuplicateWarning(null);
+      setPendingPayload(null);
+      onCreated();
+      onClose();
+    } catch (err: unknown) {
+      if (
+        err instanceof ApiError &&
+        err.status === 409 &&
+        err.data?.code === 'POTENTIAL_DUPLICATE_DETECTED' &&
+        err.data?.duplicateCheck
+      ) {
+        setPendingPayload(payload);
+        setDuplicateWarning(err.data.duplicateCheck as DuplicateCheckResponse);
+        scrollModalToTop();
+        return;
+      }
+      setDuplicateWarning(null);
+      setError(
+        err instanceof Error ? err.message : 'Unable to register beneficiary.'
+      );
+      scrollModalToTop();
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -170,25 +227,105 @@ export function RegisterBeneficiaryModal({
     if (!validation.valid) {
       setFieldErrors(validation.errors);
       setError('Please fix the highlighted validation errors before submitting.');
+      scrollModalToTop();
       return;
     }
 
     setFieldErrors({});
     setSubmitting(true);
+    setCheckingDuplicates(true);
     try {
-      await apiFetch('/api/beneficiaries', {
-        method: 'POST',
-        body: JSON.stringify(validation.sanitized),
-      });
-      onCreated();
-      onClose();
+      const dupCheck = await apiFetch<DuplicateCheckResponse>(
+        '/api/beneficiaries/check-duplicates',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            fullName: validation.sanitized.fullName,
+            phone: validation.sanitized.phone,
+            dateOfBirth: validation.sanitized.dateOfBirth,
+            gender: validation.sanitized.gender,
+            district: validation.sanitized.district,
+            govtIdType: validation.sanitized.govtIdType,
+            govtIdNumber: validation.sanitized.govtIdNumber,
+          }),
+        }
+      );
+
+      if (dupCheck.hasDuplicates && dupCheck.matches.length > 0) {
+        setPendingPayload(validation.sanitized);
+        setDuplicateWarning(dupCheck);
+        scrollModalToTop();
+        return;
+      }
+
+      setCheckingDuplicates(false);
+      await submitRegistration(validation.sanitized);
     } catch (err: unknown) {
       setError(
         err instanceof Error ? err.message : 'Unable to register beneficiary.'
       );
+      scrollModalToTop();
     } finally {
+      setCheckingDuplicates(false);
       setSubmitting(false);
     }
+  };
+
+  const recordDuplicateDecision = async (
+    decision: 'Existing Record Used' | 'Cancelled',
+    selectedMatch?: DuplicateCandidateMatch
+  ) => {
+    if (!duplicateWarning) return;
+    try {
+      await apiFetch('/api/beneficiaries/duplicate-decision', {
+        method: 'POST',
+        body: JSON.stringify({
+          decision,
+          incomingName: duplicateWarning.incomingPreview.fullName,
+          selectedNirmaanId: selectedMatch?.nirmaanId,
+          matches: duplicateWarning.matches.map((m) => ({
+            nirmaanId: m.nirmaanId,
+            similarityScore: m.similarityScore,
+            matchingFields: m.matchingFields,
+          })),
+        }),
+      });
+    } catch {
+      // Audit logging should not block user navigation or cancellation
+    }
+  };
+
+  const handleViewExistingRecord = async (match: DuplicateCandidateMatch) => {
+    await recordDuplicateDecision('Existing Record Used', match);
+    setDuplicateWarning(null);
+    setPendingPayload(null);
+    if (onSelectExistingBeneficiary) {
+      onSelectExistingBeneficiary(match.beneficiaryId);
+    } else {
+      onClose();
+    }
+  };
+
+  const handleConfirmNewBeneficiary = async (reason: string) => {
+    if (!pendingPayload || !duplicateWarning) return;
+    setSubmittingOverride(true);
+    try {
+      await submitRegistration(pendingPayload, {
+        confirmedNew: true,
+        reason,
+        acknowledgedCandidateIds: duplicateWarning.matches.map(
+          (m) => m.beneficiaryId
+        ),
+      });
+    } finally {
+      setSubmittingOverride(false);
+    }
+  };
+
+  const handleCancelDuplicateWarning = async () => {
+    await recordDuplicateDecision('Cancelled');
+    setDuplicateWarning(null);
+    setPendingPayload(null);
   };
 
   return (
@@ -221,7 +358,12 @@ export function RegisterBeneficiaryModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="p-4 sm:p-6 space-y-5 overflow-y-auto flex-1">
+        <form
+          ref={formScrollRef}
+          onSubmit={handleSubmit}
+          noValidate
+          className="p-4 sm:p-6 space-y-5 overflow-y-auto flex-1"
+        >
           {requiresApproval && (
             <div className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-4 py-2.5">
               Registry submissions are saved as <strong>Pending Approval</strong> until reviewed and approved by an Administrator.
@@ -738,6 +880,16 @@ export function RegisterBeneficiaryModal({
           </div>
         </form>
       </div>
+
+      {duplicateWarning && (
+        <DuplicateWarningModal
+          duplicateCheck={duplicateWarning}
+          submittingOverride={submittingOverride}
+          onViewExistingRecord={handleViewExistingRecord}
+          onConfirmNewBeneficiary={handleConfirmNewBeneficiary}
+          onCancel={handleCancelDuplicateWarning}
+        />
+      )}
     </div>
   );
 }

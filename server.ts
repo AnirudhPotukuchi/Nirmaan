@@ -13,6 +13,7 @@ import {
   addEnrollmentAndEvaluate,
   approveBeneficiaryRegistration,
   createBeneficiaryWithEnrollment,
+  DuplicateConflictError,
   exportBeneficiariesBatch,
   getBeneficiaryDetail,
   getBeneficiarySelfService,
@@ -41,6 +42,8 @@ import {
   type AccountStatus,
   type AppRole,
 } from './src/db/users.ts';
+import { findPotentialDuplicateBeneficiaries } from './src/db/duplicateDetection.ts';
+import type { DuplicateCheckResponse } from './src/lib/duplicateDetection.ts';
 import {
   isValidEmail,
   validateBeneficiaryRegistrationInput,
@@ -155,6 +158,113 @@ app.get(
   }
 );
 
+app.post(
+  '/api/beneficiaries/check-duplicates',
+  requireAuth,
+  requireRegistryOrAdmin,
+  async (req: AuthRequest, res) => {
+    try {
+      const body = req.body || {};
+      const fullName = String(body.fullName ?? '').trim();
+      const dateOfBirth = String(body.dateOfBirth ?? '').trim();
+      const gender = String(body.gender ?? '').trim();
+      const district = String(body.district ?? '').trim();
+      const phone = body.phone ? String(body.phone).trim() : '';
+      const govtIdType = body.govtIdType ? String(body.govtIdType).trim() : '';
+      const govtIdNumber = body.govtIdNumber ? String(body.govtIdNumber).trim() : '';
+
+      if (!fullName || !dateOfBirth || !district) {
+        return res.status(400).json({
+          error: 'Full name, date of birth, and district are required for duplicate check.',
+        });
+      }
+
+      const result = await findPotentialDuplicateBeneficiaries({
+        fullName,
+        phone,
+        dateOfBirth,
+        gender,
+        district,
+        govtIdType,
+        govtIdNumber,
+      });
+
+      if (result.hasDuplicates) {
+        const matchSummary = result.matches
+          .map(
+            (m) =>
+              `${m.nirmaanId} (${m.similarityScore}% via [${m.matchingFields.join(', ')}])`
+          )
+          .join('; ');
+        await recordAuditLog({
+          actorUid: req.authUser!.uid,
+          actorEmail: req.authUser!.email,
+          actorRole: req.authUser!.role,
+          action: 'DUPLICATE_CHECK_DETECTED',
+          targetType: 'duplicate_detection',
+          targetId: result.matches.map((m) => m.nirmaanId).join(','),
+          details: `Incoming registration ("${fullName}") matched >= ${result.thresholdPct}% against: ${matchSummary}.`,
+        });
+      }
+
+      res.json(result);
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Failed to evaluate potential duplicates.';
+      res.status(500).json({ error: message });
+    }
+  }
+);
+
+app.post(
+  '/api/beneficiaries/duplicate-decision',
+  requireAuth,
+  requireRegistryOrAdmin,
+  async (req: AuthRequest, res) => {
+    try {
+      const body = req.body || {};
+      const decision =
+        body.decision === 'Existing Record Used' || body.decision === 'Cancelled'
+          ? body.decision
+          : null;
+      if (!decision) {
+        return res.status(400).json({ error: 'Invalid duplicate decision.' });
+      }
+
+      const incomingName = String(body.incomingName ?? '').trim().slice(0, 100);
+      const selectedNirmaanId = body.selectedNirmaanId
+        ? String(body.selectedNirmaanId).trim().slice(0, 40)
+        : undefined;
+      const matches = Array.isArray(body.matches) ? body.matches.slice(0, 3) : [];
+      const summary = matches
+        .map(
+          (m: { nirmaanId?: unknown; similarityScore?: unknown; matchingFields?: unknown }) =>
+            `${String(m.nirmaanId || '')} (${Number(m.similarityScore || 0)}% [${Array.isArray(m.matchingFields) ? m.matchingFields.join(', ') : ''}])`
+        )
+        .join('; ');
+
+      await recordAuditLog({
+        actorUid: req.authUser!.uid,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action:
+          decision === 'Existing Record Used'
+            ? 'DUPLICATE_EXISTING_SELECTED'
+            : 'DUPLICATE_REGISTRATION_CANCELLED',
+        targetType: 'duplicate_detection',
+        targetId: selectedNirmaanId || matches.map((m: { nirmaanId?: unknown }) => String(m.nirmaanId || '')).join(',') || 'none',
+        details: `Decision "${decision}" for incoming registration ("${incomingName}"). Matched records: ${summary || 'N/A'}.`,
+      });
+
+      res.json({ ok: true });
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Failed to record duplicate decision.';
+      res.status(500).json({ error: message });
+    }
+  }
+);
+
 app.post('/api/beneficiaries', requireAuth, requireRegistryOrAdmin, async (req: AuthRequest, res) => {
   try {
     const body = req.body || {};
@@ -198,6 +308,24 @@ app.post('/api/beneficiaries', requireAuth, requireRegistryOrAdmin, async (req: 
     const registrationStatus =
       req.authUser!.role === 'ADMIN' ? 'Approved' : 'Pending Approval';
 
+    const overrideInput = body.duplicateOverride
+      ? {
+          confirmedNew: Boolean(body.duplicateOverride.confirmedNew),
+          reason: body.duplicateOverride.reason
+            ? String(body.duplicateOverride.reason).trim().slice(0, 240)
+            : undefined,
+          acknowledgedCandidateIds: Array.isArray(
+            body.duplicateOverride.acknowledgedCandidateIds
+          )
+            ? body.duplicateOverride.acknowledgedCandidateIds
+                .map((id: unknown) => Number(id))
+                .filter((id: number) => Number.isInteger(id) && id > 0)
+            : [],
+        }
+      : undefined;
+
+    let evaluatedDuplicates: DuplicateCheckResponse | null = null;
+
     const { sanitized } = validation;
     const created = await createBeneficiaryWithEnrollment({
       fullName: sanitized.fullName,
@@ -222,6 +350,10 @@ app.post('/api/beneficiaries', requireAuth, requireRegistryOrAdmin, async (req: 
       registrationStatus,
       createdByUid: req.authUser?.uid,
       recordedBy: req.authUser?.name || req.authUser?.email || 'Coordinator',
+      duplicateOverride: overrideInput,
+      onDuplicateEvaluated: (dup) => {
+        evaluatedDuplicates = dup;
+      },
     });
 
     await recordAuditLog({
@@ -234,8 +366,51 @@ app.post('/api/beneficiaries', requireAuth, requireRegistryOrAdmin, async (req: 
       details: `Registered ${created.nirmaanId} (${created.fullName}) into ${sanitized.initialProgramCode} [${registrationStatus}].`,
     });
 
+    if (evaluatedDuplicates && (evaluatedDuplicates as DuplicateCheckResponse).hasDuplicates) {
+      const dupMatches = (evaluatedDuplicates as DuplicateCheckResponse).matches;
+      const summary = dupMatches
+        .map(
+          (m) =>
+            `${m.nirmaanId} (${m.similarityScore}% [${m.matchingFields.join(', ')}])`
+        )
+        .join('; ');
+      await recordAuditLog({
+        actorUid: req.authUser!.uid,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'DUPLICATE_OVERRIDE_CONFIRMED',
+        targetType: 'beneficiary',
+        targetId: String(created.id),
+        details: `Decision "Confirmed as New" for ${created.nirmaanId} despite >= 80% match with: ${summary}.${
+          overrideInput?.reason ? ` Reason: "${overrideInput.reason}".` : ''
+        }`,
+      });
+    }
+
     res.status(201).json(created);
   } catch (error: unknown) {
+    if (error instanceof DuplicateConflictError) {
+      const summary = error.duplicateResult.matches
+        .map(
+          (m) =>
+            `${m.nirmaanId} (${m.similarityScore}% [${m.matchingFields.join(', ')}])`
+        )
+        .join('; ');
+      await recordAuditLog({
+        actorUid: req.authUser!.uid,
+        actorEmail: req.authUser!.email,
+        actorRole: req.authUser!.role,
+        action: 'DUPLICATE_DETECTED_CONCURRENT',
+        targetType: 'duplicate_detection',
+        targetId: error.duplicateResult.matches.map((m) => m.nirmaanId).join(','),
+        details: `Registration paused by server-side duplicate check (>= ${error.duplicateResult.thresholdPct}%): ${summary}.`,
+      });
+      return res.status(409).json({
+        error: error.message,
+        code: 'POTENTIAL_DUPLICATE_DETECTED',
+        duplicateCheck: error.duplicateResult,
+      });
+    }
     const message = error instanceof Error ? error.message : 'Failed to create beneficiary.';
     const status = message.includes('already exists') ? 400 : 500;
     res.status(status).json({ error: message });
