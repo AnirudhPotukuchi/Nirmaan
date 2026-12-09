@@ -51,8 +51,8 @@ export function BeneficiaryDashboardView({
   if (loading) {
     return (
       <div className="space-y-4">
-        <div className="h-32 bg-white/80 border border-[#D4E2DA] rounded-xl animate-pulse" />
-        <div className="h-64 bg-white/80 border border-[#D4E2DA] rounded-xl animate-pulse" />
+        <div className="h-32 bg-white/80 border border-[#D0DCEB] rounded-xl animate-pulse" />
+        <div className="h-64 bg-white/80 border border-[#D0DCEB] rounded-xl animate-pulse" />
       </div>
     );
   }
@@ -67,23 +67,23 @@ export function BeneficiaryDashboardView({
 
   if (!data?.linked || !data.profile) {
     return (
-      <div className="bg-white/95 border border-[#D4E2DA] rounded-xl p-8 max-w-2xl mx-auto text-center shadow-xs space-y-4">
-        <div className="w-12 h-12 rounded-full bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center mx-auto">
+      <div className="bg-white/95 border border-[#D0DCEB] rounded-xl p-8 max-w-2xl mx-auto text-center shadow-xs space-y-4">
+        <div className="w-12 h-12 rounded-full bg-amber-50 border border-amber-200 text-[#B37A00] flex items-center justify-center mx-auto">
           <ShieldAlert className="w-6 h-6" aria-hidden="true" />
         </div>
-        <h2 className="font-display text-lg font-bold text-[#092E26]">
+        <h2 className="font-display text-lg font-bold text-[#184078]">
           Beneficiary Profile Not Linked Yet
         </h2>
         <p className="text-sm text-slate-600 leading-relaxed">
           Your Google account (<span className="font-medium text-slate-800">{userEmail}</span>) is signed in with the{' '}
-          <span className="font-mono text-xs bg-[#EAF2EE] text-[#092E26] px-1.5 py-0.5 rounded">
+          <span className="font-mono text-xs bg-[#E6EEF8] text-[#184078] px-1.5 py-0.5 rounded">
             BENEFICIARY
           </span>{' '}
           role, but it has not yet been linked to a Nirmaan beneficiary record by an administrator.
         </p>
-        <div className="bg-[#F5FAF7] border border-[#D4E2DA] rounded-lg p-3 text-xs text-slate-600">
+        <div className="bg-[#F4F8FC] border border-[#D0DCEB] rounded-lg p-3 text-xs text-slate-600">
           Share your signed-in email or reference ID with your Nirmaan coordinator or administrator to link your profile:
-          <p className="font-mono text-[#092E26] mt-1 break-all">{userUid}</p>
+          <p className="font-mono text-[#184078] mt-1 break-all">{userUid}</p>
         </div>
       </div>
     );
@@ -100,17 +100,17 @@ export function BeneficiaryDashboardView({
   return (
     <div className="space-y-6">
       {/* Welcome Banner & Nirmaan ID */}
-      <section className="bg-gradient-to-br from-[#092E26] via-[#0E3F34] to-[#0A2E25] text-white rounded-xl p-6 shadow-xs">
+      <section className="bg-gradient-to-br from-[#184078] via-[#143566] to-[#0E2444] text-white rounded-xl p-6 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-medium text-emerald-300">
+            <p className="text-xs font-medium text-[#7DD3FC]">
               Welcome back to Nirmaan One
             </p>
             <h2 className="font-display text-2xl font-bold mt-1">
               {profile.fullName}
             </h2>
-            <div className="flex flex-wrap items-center gap-3 mt-2 text-xs text-emerald-100/90">
-              <span className="font-mono bg-emerald-900/70 border border-emerald-700/60 px-2.5 py-1 rounded-md tabular-nums">
+            <div className="flex flex-wrap items-center gap-3 mt-2 text-xs text-sky-100/90">
+              <span className="font-mono bg-[#102B52] border border-[#2B5999] px-2.5 py-1 rounded-md tabular-nums">
                 {profile.nirmaanId}
               </span>
               <span>Current Stage: {profile.currentStage}</span>
@@ -118,9 +118,9 @@ export function BeneficiaryDashboardView({
           </div>
 
           <div className="bg-white/10 border border-white/15 rounded-lg px-4 py-3 text-xs space-y-1 shrink-0">
-            <p className="text-emerald-200">Lifecycle Status</p>
+            <p className="text-[#7DD3FC]">Lifecycle Status</p>
             <p className="font-semibold text-sm text-white">{profile.status}</p>
-            <p className="text-emerald-100/80 tabular-nums">
+            <p className="text-sky-100/85 tabular-nums">
               {completedCount} of {enrollments.length} program{' '}
               {enrollments.length === 1 ? 'stage' : 'stages'} completed
             </p>
@@ -129,41 +129,41 @@ export function BeneficiaryDashboardView({
       </section>
 
       {/* Personal Profile Summary */}
-      <section className="bg-white/95 border border-[#D4E2DA] rounded-xl p-5 shadow-xs">
-        <h3 className="font-display text-sm font-semibold text-[#092E26] mb-3">
+      <section className="bg-white/95 border border-[#D0DCEB] rounded-xl p-5 shadow-xs">
+        <h3 className="font-display text-sm font-semibold text-[#184078] mb-3">
           My Registered Profile
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-          <div className="p-3 rounded-lg bg-[#F5FAF7] border border-[#E2EFE8]">
-            <p className="text-[#4A6B5D] flex items-center gap-1.5">
-              <User className="w-3.5 h-3.5" aria-hidden="true" />
+          <div className="p-3 rounded-lg bg-[#F4F8FC] border border-[#DCE6F2]">
+            <p className="text-[#4C6484] flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5 text-[#10B0E0]" aria-hidden="true" />
               <span>Age &amp; Gender</span>
             </p>
             <p className="font-semibold text-slate-900 mt-1">
               {profile.age} yrs · {profile.gender}
             </p>
           </div>
-          <div className="p-3 rounded-lg bg-[#F5FAF7] border border-[#E2EFE8]">
-            <p className="text-[#4A6B5D] flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+          <div className="p-3 rounded-lg bg-[#F4F8FC] border border-[#DCE6F2]">
+            <p className="text-[#4C6484] flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-[#F8B810]" aria-hidden="true" />
               <span>District &amp; State</span>
             </p>
             <p className="font-semibold text-slate-900 mt-1">
               {profile.district}, {profile.state}
             </p>
           </div>
-          <div className="p-3 rounded-lg bg-[#F5FAF7] border border-[#E2EFE8]">
-            <p className="text-[#4A6B5D] flex items-center gap-1.5">
-              <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+          <div className="p-3 rounded-lg bg-[#F4F8FC] border border-[#DCE6F2]">
+            <p className="text-[#4C6484] flex items-center gap-1.5">
+              <BookOpen className="w-3.5 h-3.5 text-[#E02028]" aria-hidden="true" />
               <span>Education Level</span>
             </p>
             <p className="font-semibold text-slate-900 mt-1">
               {profile.educationLevel}
             </p>
           </div>
-          <div className="p-3 rounded-lg bg-[#F5FAF7] border border-[#E2EFE8]">
-            <p className="text-[#4A6B5D] flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+          <div className="p-3 rounded-lg bg-[#F4F8FC] border border-[#DCE6F2]">
+            <p className="text-[#4C6484] flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#48A048]" aria-hidden="true" />
               <span>Guardian &amp; Contact</span>
             </p>
             <p className="font-semibold text-slate-900 mt-1">
@@ -175,10 +175,10 @@ export function BeneficiaryDashboardView({
       </section>
 
       {/* My Courses & Programs */}
-      <section className="bg-white/95 border border-[#D4E2DA] rounded-xl overflow-hidden shadow-xs">
-        <div className="px-5 py-4 border-b border-[#D4E2DA] bg-[#F5FAF7] flex items-center justify-between">
+      <section className="bg-white/95 border border-[#D0DCEB] rounded-xl overflow-hidden shadow-xs">
+        <div className="px-5 py-4 border-b border-[#D0DCEB] bg-[#F4F8FC] flex items-center justify-between">
           <div>
-            <h3 className="font-display text-sm font-semibold text-[#092E26]">
+            <h3 className="font-display text-sm font-semibold text-[#184078]">
               My Courses &amp; Programs
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -195,7 +195,7 @@ export function BeneficiaryDashboardView({
             No program enrollments recorded yet.
           </div>
         ) : (
-          <div className="divide-y divide-[#E4EFE9]">
+          <div className="divide-y divide-[#E2EAF4]">
             {enrollments.map((enr) => (
               <div key={enr.id} className="p-5 space-y-2">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -205,7 +205,7 @@ export function BeneficiaryDashboardView({
                         {enr.programName}
                       </span>
                       {enr.category && (
-                        <span className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                        <span className="text-xs text-[#184078] bg-[#E6F7FD] border border-[#B3E4F5] px-2 py-0.5 rounded-full">
                           {enr.category}
                         </span>
                       )}
@@ -242,7 +242,7 @@ export function BeneficiaryDashboardView({
                 </div>
 
                 {enr.outcomeSummary && (
-                  <p className="text-xs text-slate-700 bg-[#F5FAF7] border border-[#E2EFE8] rounded-lg px-3 py-2 mt-2">
+                  <p className="text-xs text-slate-700 bg-[#F4F8FC] border border-[#DCE6F2] rounded-lg px-3 py-2 mt-2">
                     {enr.outcomeSummary}
                   </p>
                 )}
@@ -253,9 +253,9 @@ export function BeneficiaryDashboardView({
       </section>
 
       {/* Personal Program History */}
-      <section className="bg-white/95 border border-[#D4E2DA] rounded-xl overflow-hidden shadow-xs">
-        <div className="px-5 py-4 border-b border-[#D4E2DA] bg-[#F5FAF7]">
-          <h3 className="font-display text-sm font-semibold text-[#092E26]">
+      <section className="bg-white/95 border border-[#D0DCEB] rounded-xl overflow-hidden shadow-xs">
+        <div className="px-5 py-4 border-b border-[#D0DCEB] bg-[#F4F8FC]">
+          <h3 className="font-display text-sm font-semibold text-[#184078]">
             My Learning &amp; Program History
           </h3>
         </div>
@@ -264,7 +264,7 @@ export function BeneficiaryDashboardView({
             No program history milestones recorded yet.
           </div>
         ) : (
-          <div className="divide-y divide-[#E4EFE9]">
+          <div className="divide-y divide-[#E2EAF4]">
             {events.map((ev) => (
               <div key={ev.id} className="p-4">
                 <div className="flex items-center justify-between gap-2">

@@ -84,7 +84,7 @@ export function UserManagementView({
     `w-full px-3 py-2 text-xs border rounded-lg bg-white focus:outline-none ${
       regFieldErrors[field]
         ? 'border-red-500 bg-red-50/40 focus:border-red-600'
-        : 'border-[#C8DBD0] focus:border-[#092E26]'
+        : 'border-[#C2D2E6] focus:border-[#184078]'
     } ${extra}`.trim();
 
   const handleAddRegistry = async (e: FormEvent) => {
@@ -235,18 +235,18 @@ export function UserManagementView({
         </div>
       )}
       {statusMsg && (
-        <div className="text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3">
+        <div className="text-sm text-[#184078] bg-[#E6F7FD] border border-[#B3E4F5] rounded-xl px-4 py-3">
           {statusMsg}
         </div>
       )}
 
       {/* Registry Staff Table & Add New Registry Form */}
-      <div className="bg-white/95 border border-[#D4E2DA] rounded-xl overflow-hidden shadow-xs">
-        <div className="px-6 py-4 border-b border-[#D4E2DA] bg-[#F5FAF7] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white/95 border border-[#D0DCEB] rounded-xl overflow-hidden shadow-xs">
+        <div className="px-6 py-4 border-b border-[#D0DCEB] bg-[#F4F8FC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-base font-semibold text-[#092E26] flex items-center gap-2">
+            <h2 className="font-display text-base font-semibold text-[#184078] flex items-center gap-2">
               <ClipboardList
-                className="w-4 h-4 text-emerald-800"
+                className="w-4 h-4 text-[#10B0E0]"
                 aria-hidden="true"
               />
               <span>Registry Staff Directory</span>
@@ -258,7 +258,7 @@ export function UserManagementView({
           <button
             type="button"
             onClick={() => setShowAddRegistry((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#092E26] hover:bg-[#0D4035] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#184078] hover:bg-[#12315C] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{showAddRegistry ? 'Close Form' : 'Add New Registry'}</span>
@@ -269,7 +269,7 @@ export function UserManagementView({
           <form
             onSubmit={handleAddRegistry}
             noValidate
-            className="p-6 border-b border-[#D4E2DA] bg-[#FAFDFB] space-y-4"
+            className="p-6 border-b border-[#D0DCEB] bg-[#FAFBFD] space-y-4"
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
@@ -435,7 +435,7 @@ export function UserManagementView({
               <button
                 type="submit"
                 disabled={savingRegistry}
-                className="px-4 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 rounded-lg cursor-pointer"
+                className="px-4 py-1.5 text-xs font-semibold text-white bg-[#184078] hover:bg-[#12315C] disabled:opacity-50 rounded-lg cursor-pointer"
               >
                 {savingRegistry ? 'Saving...' : 'Save Registry Member'}
               </button>
@@ -455,7 +455,7 @@ export function UserManagementView({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#D4E2DA] bg-[#F1F7F4] text-[#355246] font-medium">
+                <tr className="border-b border-[#D0DCEB] bg-[#EDF3FA] text-[#2F496B] font-medium">
                   <th className="py-3 px-4">Registry Code</th>
                   <th className="py-3 px-4">Name &amp; Designation</th>
                   <th className="py-3 px-4">Email &amp; Phone</th>
@@ -464,9 +464,9 @@ export function UserManagementView({
                   <th className="py-3 px-4">Access</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E4EFE9]">
+              <tbody className="divide-y divide-[#E2EAF4]">
                 {registryMembers.map((rm) => (
-                  <tr key={rm.id} className="hover:bg-[#F4FAF6]">
+                  <tr key={rm.id} className="hover:bg-[#F2F7FD]">
                     <td className="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">
                       {rm.registryCode}
                     </td>
@@ -490,11 +490,11 @@ export function UserManagementView({
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
                       {rm.firebaseUid ? (
-                        <span className="px-2 py-0.5 text-[11px] font-medium bg-emerald-100 text-emerald-900 rounded">
+                        <span className="px-2 py-0.5 text-[11px] font-medium bg-[#E3F5E3] text-[#2D6E2D] rounded">
                           Signed In &amp; Linked
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 text-[11px] font-medium bg-amber-100 text-amber-900 rounded">
+                        <span className="px-2 py-0.5 text-[11px] font-medium bg-[#FEF3D1] text-[#8C6100] rounded">
                           Awaiting First Sign-In
                         </span>
                       )}
@@ -510,7 +510,7 @@ export function UserManagementView({
                             e.target.value as 'Active' | 'Suspended'
                           )
                         }
-                        className="px-2.5 py-1.5 text-xs font-medium border border-[#C8DBD0] rounded-md bg-white text-[#092E26]"
+                        className="px-2.5 py-1.5 text-xs font-medium border border-[#C2D2E6] rounded-md bg-white text-[#184078]"
                       >
                         <option value="Active">Active</option>
                         <option value="Suspended">Suspended</option>
@@ -525,11 +525,11 @@ export function UserManagementView({
       </div>
 
       {/* Existing User Roles & Beneficiary Mapping */}
-      <div className="bg-white/95 border border-[#D4E2DA] rounded-xl overflow-hidden shadow-xs">
-        <div className="px-6 py-4 border-b border-[#D4E2DA] bg-[#F5FAF7] flex items-center justify-between">
+      <div className="bg-white/95 border border-[#D0DCEB] rounded-xl overflow-hidden shadow-xs">
+        <div className="px-6 py-4 border-b border-[#D0DCEB] bg-[#F4F8FC] flex items-center justify-between">
           <div>
-            <h2 className="font-display text-base font-semibold text-[#092E26] flex items-center gap-2">
-              <Shield className="w-4 h-4 text-emerald-800" aria-hidden="true" />
+            <h2 className="font-display text-base font-semibold text-[#184078] flex items-center gap-2">
+              <Shield className="w-4 h-4 text-[#10B0E0]" aria-hidden="true" />
               <span>User Roles &amp; Beneficiary Account Mapping</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -554,7 +554,7 @@ export function UserManagementView({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#D4E2DA] bg-[#F1F7F4] text-[#355246] font-medium">
+                <tr className="border-b border-[#D0DCEB] bg-[#EDF3FA] text-[#2F496B] font-medium">
                   <th className="py-3 px-4">User Account</th>
                   <th className="py-3 px-4">Role</th>
                   <th className="py-3 px-4">Status</th>
@@ -562,16 +562,16 @@ export function UserManagementView({
                   <th className="py-3 px-4">Last Assigned</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E4EFE9]">
+              <tbody className="divide-y divide-[#E2EAF4]">
                 {data.users.map((u) => {
                   const isSelf = u.uid === currentUserUid;
                   return (
-                    <tr key={u.uid} className="hover:bg-[#F4FAF6]">
+                    <tr key={u.uid} className="hover:bg-[#F2F7FD]">
                       <td className="py-3 px-4">
                         <p className="font-semibold text-slate-900">
                           {u.name || u.email}
                           {isSelf && (
-                            <span className="ml-2 text-[10px] font-mono bg-emerald-100 text-emerald-900 px-1.5 py-0.5 rounded">
+                            <span className="ml-2 text-[10px] font-mono bg-[#E6F7FD] text-[#184078] border border-[#B3E4F5] px-1.5 py-0.5 rounded">
                               YOU
                             </span>
                           )}
@@ -590,7 +590,7 @@ export function UserManagementView({
                               u.accountStatus
                             )
                           }
-                          className="px-2.5 py-1.5 text-xs font-medium border border-[#C8DBD0] rounded-md bg-white text-[#092E26]"
+                          className="px-2.5 py-1.5 text-xs font-medium border border-[#C2D2E6] rounded-md bg-white text-[#184078]"
                         >
                           <option value="ADMIN">ADMIN</option>
                           <option value="REGISTRY">REGISTRY</option>
@@ -609,7 +609,7 @@ export function UserManagementView({
                               e.target.value as 'Active' | 'Suspended'
                             )
                           }
-                          className="px-2.5 py-1.5 text-xs font-medium border border-[#C8DBD0] rounded-md bg-white text-[#092E26]"
+                          className="px-2.5 py-1.5 text-xs font-medium border border-[#C2D2E6] rounded-md bg-white text-[#184078]"
                         >
                           <option value="Active">Active</option>
                           <option value="Suspended">Suspended</option>
@@ -650,7 +650,7 @@ export function UserManagementView({
                                   [u.uid]: e.target.value,
                                 }))
                               }
-                              className="px-2 py-1 text-xs border border-[#C8DBD0] rounded-md bg-white max-w-[220px]"
+                              className="px-2 py-1 text-xs border border-[#C2D2E6] rounded-md bg-white max-w-[220px]"
                             >
                               <option value="">Select beneficiary...</option>
                               {data.unlinkedBeneficiaries.map((b) => (
@@ -666,7 +666,7 @@ export function UserManagementView({
                                 !selectedBeneficiaryByUid[u.uid]
                               }
                               onClick={() => handleLinkBeneficiary(u.uid)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-white bg-[#092E26] hover:bg-[#0D4035] disabled:opacity-45 rounded cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-white bg-[#184078] hover:bg-[#12315C] disabled:opacity-45 rounded cursor-pointer"
                             >
                               <Link2 className="w-3 h-3" aria-hidden="true" />
                               <span>Link</span>
@@ -687,9 +687,9 @@ export function UserManagementView({
       </div>
 
       {/* Security & Lifecycle Audit Log */}
-      <div className="bg-white/95 border border-[#D4E2DA] rounded-xl overflow-hidden shadow-xs">
-        <div className="px-6 py-4 border-b border-[#D4E2DA] bg-[#F5FAF7]">
-          <h3 className="font-display text-sm font-semibold text-[#092E26]">
+      <div className="bg-white/95 border border-[#D0DCEB] rounded-xl overflow-hidden shadow-xs">
+        <div className="px-6 py-4 border-b border-[#D0DCEB] bg-[#F4F8FC]">
+          <h3 className="font-display text-sm font-semibold text-[#184078]">
             Administrative Audit Trail
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -701,14 +701,14 @@ export function UserManagementView({
             No administrative audit records yet.
           </div>
         ) : (
-          <div className="divide-y divide-[#E4EFE9]">
+          <div className="divide-y divide-[#E2EAF4]">
             {auditLogs.map((log) => (
               <div
                 key={log.id}
                 className="px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
               >
                 <div>
-                  <span className="font-mono font-semibold text-[#092E26] mr-2">
+                  <span className="font-mono font-semibold text-[#184078] mr-2">
                     {log.action}
                   </span>
                   <span className="text-slate-700">{log.details}</span>

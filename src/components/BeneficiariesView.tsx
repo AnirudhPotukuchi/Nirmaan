@@ -56,7 +56,7 @@ export function BeneficiariesView({
   return (
     <div className="space-y-4">
       {/* Filter Toolbar */}
-      <div className="bg-white/95 border border-[#D4E2DA] rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs">
+      <div className="bg-white/95 border border-[#D0DCEB] rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs">
         <div className="relative flex-1 max-w-md">
           <Search
             className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
@@ -67,13 +67,13 @@ export function BeneficiariesView({
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search by name, Nirmaan ID (NRN-...), or district..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-[#C8DBD0] rounded-lg bg-[#FAFDFB] focus:outline-none focus:border-[#092E26]"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-[#C2D2E6] rounded-lg bg-[#FAFBFD] focus:outline-none focus:border-[#184078]"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <div
-            className="flex items-center gap-1 p-1 bg-[#EAF2EE] rounded-lg overflow-x-auto"
+            className="flex items-center gap-1 p-1 bg-[#E6EEF8] rounded-lg overflow-x-auto"
             role="tablist"
             aria-label="Filter by lifecycle stage"
           >
@@ -84,8 +84,8 @@ export function BeneficiariesView({
                 onClick={() => onStageFilterChange(st)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   stageFilter === st
-                    ? 'bg-white text-[#092E26] shadow-xs'
-                    : 'text-[#355246] hover:text-[#092E26]'
+                    ? 'bg-white text-[#184078] shadow-xs'
+                    : 'text-[#2F496B] hover:text-[#184078]'
                 }`}
               >
                 {st}
@@ -97,7 +97,7 @@ export function BeneficiariesView({
             aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => onStatusFilterChange(e.target.value)}
-            className="px-3 py-2 text-xs font-medium border border-[#C8DBD0] rounded-lg bg-white text-[#092E26]"
+            className="px-3 py-2 text-xs font-medium border border-[#C2D2E6] rounded-lg bg-white text-[#184078]"
           >
             <option value="All">All Statuses</option>
             <option value="Active">Active</option>
@@ -110,7 +110,7 @@ export function BeneficiariesView({
             aria-label="Filter by district"
             value={districtFilter}
             onChange={(e) => onDistrictFilterChange(e.target.value)}
-            className="px-3 py-2 text-xs font-medium border border-[#C8DBD0] rounded-lg bg-white text-[#092E26]"
+            className="px-3 py-2 text-xs font-medium border border-[#C2D2E6] rounded-lg bg-white text-[#184078]"
           >
             <option value="All">All Districts</option>
             {districts.map((d) => (
@@ -123,7 +123,7 @@ export function BeneficiariesView({
       </div>
 
       {/* Registry Table */}
-      <div className="bg-white/95 border border-[#D4E2DA] rounded-xl overflow-hidden shadow-xs">
+      <div className="bg-white/95 border border-[#D0DCEB] rounded-xl overflow-hidden shadow-xs">
         {loading ? (
           <div className="divide-y divide-slate-200">
             {[1, 2, 3, 4, 5].map((i) => (
@@ -148,7 +148,7 @@ export function BeneficiariesView({
               <button
                 type="button"
                 onClick={onOpenRegister}
-                className="px-4 py-2 text-xs font-medium text-white bg-[#092E26] hover:bg-[#0D4035] rounded-lg cursor-pointer"
+                className="px-4 py-2 text-xs font-medium text-white bg-[#184078] hover:bg-[#12315C] rounded-lg cursor-pointer"
               >
                 Register First Beneficiary
               </button>
@@ -159,7 +159,7 @@ export function BeneficiariesView({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#D4E2DA] text-xs font-medium text-[#355246] bg-[#F1F7F4]">
+                  <tr className="border-b border-[#D0DCEB] text-xs font-medium text-[#2F496B] bg-[#EDF3FA]">
                     <th className="py-3 px-4">Nirmaan ID</th>
                     <th className="py-3 px-4">Beneficiary</th>
                     <th className="py-3 px-4 text-right">Age</th>
@@ -170,12 +170,12 @@ export function BeneficiariesView({
                     <th className="py-3 px-4 text-right">Dossier</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E4EFE9] text-xs">
+                <tbody className="divide-y divide-[#E2EAF4] text-xs">
                   {beneficiaries.map((b) => (
                     <tr
                       key={b.id}
                       onClick={() => onSelectBeneficiary(b.id)}
-                      className="hover:bg-[#F4FAF6] transition-colors cursor-pointer"
+                      className="hover:bg-[#F2F7FD] transition-colors cursor-pointer"
                     >
                       <td className="py-2.5 px-4 font-mono text-slate-600 tabular-nums whitespace-nowrap">
                         {b.nirmaanId}
@@ -216,7 +216,7 @@ export function BeneficiariesView({
                             e.stopPropagation();
                             onSelectBeneficiary(b.id);
                           }}
-                          className="text-xs font-medium text-emerald-800 hover:text-emerald-950 cursor-pointer"
+                          className="text-xs font-medium text-[#184078] hover:text-[#10B0E0] cursor-pointer"
                         >
                           View Journey
                         </button>
@@ -228,10 +228,10 @@ export function BeneficiariesView({
             </div>
 
             {/* Pagination Footer */}
-            <div className="px-4 py-3 border-t border-[#D4E2DA] bg-[#F5FAF7] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#355246]">
+            <div className="px-4 py-3 border-t border-[#D0DCEB] bg-[#F4F8FC] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#2F496B]">
               <p className="tabular-nums">
-                Showing <span className="font-semibold text-[#092E26]">{startIdx}–{endIdx}</span> of{' '}
-                <span className="font-semibold text-[#092E26]">{total.toLocaleString()}</span> records
+                Showing <span className="font-semibold text-[#184078]">{startIdx}–{endIdx}</span> of{' '}
+                <span className="font-semibold text-[#184078]">{total.toLocaleString()}</span> records
               </p>
 
               <div className="flex items-center gap-2">
@@ -239,7 +239,7 @@ export function BeneficiariesView({
                   type="button"
                   disabled={page <= 1}
                   onClick={() => onPageChange(page - 1)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 font-medium border border-[#C8DBD0] bg-white hover:bg-[#EAF2EE] disabled:opacity-45 disabled:cursor-not-allowed rounded-md text-[#092E26] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 font-medium border border-[#C2D2E6] bg-white hover:bg-[#E6EEF8] disabled:opacity-45 disabled:cursor-not-allowed rounded-md text-[#184078] cursor-pointer"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Prev</span>
@@ -251,7 +251,7 @@ export function BeneficiariesView({
                   type="button"
                   disabled={page >= totalPages}
                   onClick={() => onPageChange(page + 1)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 font-medium border border-[#C8DBD0] bg-white hover:bg-[#EAF2EE] disabled:opacity-45 disabled:cursor-not-allowed rounded-md text-[#092E26] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 font-medium border border-[#C2D2E6] bg-white hover:bg-[#E6EEF8] disabled:opacity-45 disabled:cursor-not-allowed rounded-md text-[#184078] cursor-pointer"
                 >
                   <span>Next</span>
                   <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />

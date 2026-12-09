@@ -64,7 +64,7 @@ export function ReportsView({ programs }: ReportsViewProps) {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white/95 border border-[#D4E2DA] rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs no-print">
+      <div className="bg-white/95 border border-[#D0DCEB] rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs no-print">
         <div className="flex flex-wrap items-center gap-3">
           <div>
             <label className="block text-xs font-medium text-slate-500 mb-1">
@@ -116,7 +116,7 @@ export function ReportsView({ programs }: ReportsViewProps) {
             type="button"
             disabled={exporting}
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#092E26] hover:bg-[#0D4035] disabled:opacity-50 rounded-lg cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#184078] hover:bg-[#12315C] disabled:opacity-50 rounded-lg cursor-pointer whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{exporting ? 'Exporting CSV...' : 'Export CSV'}</span>
@@ -139,34 +139,34 @@ export function ReportsView({ programs }: ReportsViewProps) {
         <>
           {/* Summary Strip */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-gradient-to-br from-white to-[#EAF4EE] border border-[#C8E2D4] rounded-xl p-4 shadow-xs">
-              <p className="text-xs text-[#355246]">Beneficiaries in Scope</p>
-              <p className="font-display text-2xl font-bold text-[#092E26] mt-1 tabular-nums">
+            <div className="bg-gradient-to-br from-white to-[#E6EFFA] border border-[#C6D6EC] rounded-xl p-4 shadow-xs">
+              <p className="text-xs text-[#2F496B]">Beneficiaries in Scope</p>
+              <p className="font-display text-2xl font-bold text-[#184078] mt-1 tabular-nums">
                 {report.kpis.totalBeneficiaries}
               </p>
             </div>
-            <div className="bg-gradient-to-br from-white to-[#E6F3F6] border border-[#C5DFE6] rounded-xl p-4 shadow-xs">
-              <p className="text-xs text-[#2F535C]">Cross-Program Retention</p>
-              <p className="font-display text-2xl font-bold text-[#0F4C5C] mt-1 tabular-nums">
+            <div className="bg-gradient-to-br from-white to-[#E0F4FC] border border-[#BAE3F5] rounded-xl p-4 shadow-xs">
+              <p className="text-xs text-[#0B6687]">Cross-Program Retention</p>
+              <p className="font-display text-2xl font-bold text-[#0B8AB3] mt-1 tabular-nums">
                 {report.kpis.multiProgramBeneficiaries}
               </p>
             </div>
-            <div className="bg-gradient-to-br from-white to-[#DCFCE7] border border-[#BBE7CB] rounded-xl p-4 shadow-xs">
-              <p className="text-xs text-[#1D5E3A]">Transitions Enrolled</p>
-              <p className="font-display text-2xl font-bold text-emerald-800 mt-1 tabular-nums">
+            <div className="bg-gradient-to-br from-white to-[#E3F5E3] border border-[#BFE2BF] rounded-xl p-4 shadow-xs">
+              <p className="text-xs text-[#2D6E2D]">Transitions Enrolled</p>
+              <p className="font-display text-2xl font-bold text-[#3B873B] mt-1 tabular-nums">
                 {report.kpis.completedTransitions}
               </p>
             </div>
-            <div className="bg-gradient-to-br from-white to-[#FEF3DC] border border-[#F0DCB0] rounded-xl p-4 shadow-xs">
-              <p className="text-xs text-[#7C5313]">Pending Reviews</p>
-              <p className="font-display text-2xl font-bold text-amber-800 mt-1 tabular-nums">
+            <div className="bg-gradient-to-br from-white to-[#FEF3D1] border border-[#F5DAA0] rounded-xl p-4 shadow-xs">
+              <p className="text-xs text-[#8C6100]">Pending Reviews</p>
+              <p className="font-display text-2xl font-bold text-[#B37A00] mt-1 tabular-nums">
                 {report.kpis.pendingReviews}
               </p>
             </div>
           </div>
 
           {/* Program Performance Matrix */}
-          <div className="bg-white/95 border border-[#D4E2DA] rounded-xl overflow-hidden shadow-xs">
+          <div className="bg-white/95 border border-[#D0DCEB] rounded-xl overflow-hidden shadow-xs">
             <div className="px-6 py-4 border-b border-slate-200">
               <h2 className="font-display text-base font-semibold text-slate-900">
                 Program Intervention Breakdown
@@ -206,7 +206,7 @@ export function ReportsView({ programs }: ReportsViewProps) {
                       <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-700">
                         {row.completed}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-emerald-700 font-medium">
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#3B873B] font-medium">
                         {row.placed}
                       </td>
                       <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-700">
@@ -220,9 +220,9 @@ export function ReportsView({ programs }: ReportsViewProps) {
           </div>
 
           {/* District Impact Matrix */}
-          <div className="bg-white/95 border border-[#D4E2DA] rounded-xl overflow-hidden shadow-xs">
-            <div className="px-6 py-4 border-b border-[#D4E2DA] bg-[#F5FAF7]">
-              <h2 className="font-display text-base font-semibold text-[#092E26]">
+          <div className="bg-white/95 border border-[#D0DCEB] rounded-xl overflow-hidden shadow-xs">
+            <div className="px-6 py-4 border-b border-[#D0DCEB] bg-[#F4F8FC]">
+              <h2 className="font-display text-base font-semibold text-[#184078]">
                 District-Wise Reach &amp; Outcomes
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -232,7 +232,7 @@ export function ReportsView({ programs }: ReportsViewProps) {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#D4E2DA] text-xs font-medium text-[#355246] bg-[#F1F7F4]">
+                  <tr className="border-b border-[#D0DCEB] text-xs font-medium text-[#2F496B] bg-[#EDF3FA]">
                     <th className="py-3 px-4">District</th>
                     <th className="py-3 px-4">State</th>
                     <th className="py-3 px-4 text-right">Total</th>
@@ -255,13 +255,13 @@ export function ReportsView({ programs }: ReportsViewProps) {
                       <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-700">
                         {d.active}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-amber-700 font-medium">
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#B37A00] font-medium">
                         {d.transitionReady}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-emerald-700 font-medium">
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#3B873B] font-medium">
                         {d.placed}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-red-700">
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#C81E25]">
                         {d.needsFollowUp}
                       </td>
                     </tr>

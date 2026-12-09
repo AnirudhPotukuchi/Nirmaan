@@ -332,7 +332,7 @@ export function BeneficiaryDossierModal({
                       type="button"
                       disabled={approvingReg}
                       onClick={handleApproveRegistration}
-                      className="px-2.5 py-1 text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-md cursor-pointer"
+                      className="px-2.5 py-1 text-xs font-medium text-white bg-[#48A048] hover:bg-[#3B873B] rounded-md cursor-pointer"
                     >
                       {approvingReg ? 'Approving...' : 'Approve Registration'}
                     </button>
@@ -467,7 +467,7 @@ export function BeneficiaryDossierModal({
                     <button
                       type="submit"
                       disabled={savingProfile}
-                      className="px-3.5 py-1.5 text-xs font-medium text-white bg-[#092E26] hover:bg-[#0D4035] rounded-md cursor-pointer"
+                      className="px-3.5 py-1.5 text-xs font-medium text-white bg-[#184078] hover:bg-[#12315C] rounded-md cursor-pointer"
                     >
                       {savingProfile ? 'Saving...' : 'Save Profile'}
                     </button>
@@ -507,11 +507,11 @@ export function BeneficiaryDossierModal({
                         key={prog.id}
                         className={`p-3.5 rounded-lg border ${
                           isActive
-                            ? 'border-emerald-600 bg-emerald-50/40'
+                            ? 'border-[#10B0E0] bg-[#E6F7FD]/50'
                             : isCompleted
                             ? 'border-slate-300 bg-slate-50'
                             : isRecommended
-                            ? 'border-amber-400 bg-amber-50/40'
+                            ? 'border-[#F8B810] bg-[#FEF8E6]/60'
                             : 'border-slate-200 bg-white'
                         }`}
                       >
@@ -521,7 +521,7 @@ export function BeneficiaryDossierModal({
                           </span>
                           {isCompleted && (
                             <Check
-                              className="w-3.5 h-3.5 text-emerald-700"
+                              className="w-3.5 h-3.5 text-[#48A048]"
                               aria-hidden="true"
                             />
                           )}
@@ -567,7 +567,7 @@ export function BeneficiaryDossierModal({
                               className="w-3.5 h-3.5 text-slate-500"
                               aria-hidden="true"
                             />
-                            <span className="text-emerald-800">
+                            <span className="text-[#184078]">
                               {tr.toProgramName}
                             </span>
                             <span aria-hidden="true" className="text-slate-300">
@@ -583,7 +583,7 @@ export function BeneficiaryDossierModal({
                           <button
                             type="button"
                             onClick={() => handleTransitionEnroll(tr.id)}
-                            className="px-3.5 py-2 text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                            className="px-3.5 py-2 text-xs font-medium text-white bg-[#184078] hover:bg-[#12315C] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
                           >
                             Approve &amp; Enroll
                           </button>
@@ -672,7 +672,7 @@ export function BeneficiaryDossierModal({
                       <button
                         type="submit"
                         disabled={savingEnroll}
-                        className="px-3 py-1.5 text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-md cursor-pointer whitespace-nowrap"
+                        className="px-3 py-1.5 text-xs font-medium text-white bg-[#184078] hover:bg-[#12315C] rounded-md cursor-pointer whitespace-nowrap"
                       >
                         {savingEnroll ? 'Saving...' : 'Save'}
                       </button>
@@ -808,7 +808,7 @@ export function BeneficiaryDossierModal({
                               <button
                                 type="submit"
                                 disabled={savingOutcome}
-                                className="px-3.5 py-1.5 text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-md cursor-pointer whitespace-nowrap"
+                                className="px-3.5 py-1.5 text-xs font-medium text-white bg-[#184078] hover:bg-[#12315C] rounded-md cursor-pointer whitespace-nowrap"
                               >
                                 {savingOutcome ? 'Saving...' : 'Save & Evaluate'}
                               </button>

@@ -305,7 +305,7 @@ function Workspace() {
   if (authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="text-sm text-[#092E26] font-medium">
+        <div className="text-sm text-[#184078] font-medium">
           Loading Nirmaan One...
         </div>
       </div>
@@ -406,7 +406,7 @@ function Workspace() {
   return (
     <div className="min-h-screen flex flex-col">
       {/* Top Navigation Bar (Desktop & Mobile) */}
-      <header className="bg-[#092E26] text-white border-b border-emerald-950/60 sticky top-0 z-40 no-print">
+      <header className="bg-[#184078] text-white border-b border-[#102B52] sticky top-0 z-40 no-print">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3 lg:gap-4 xl:gap-6">
           <button
             type="button"
@@ -414,12 +414,12 @@ function Workspace() {
             className="flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <img
-              src="/icon.svg"
+              src="/pwa-192x192.png"
               alt="Nirmaan One"
-              className="w-7 h-7 rounded-md shrink-0"
+              className="w-8 h-8 rounded-md bg-white p-0.5 shrink-0 object-contain"
             />
             <span className="font-display text-base sm:text-lg font-bold tracking-tight text-white">
-              Nirmaan One
+              Nirmaan <span className="text-[#10B0E0]">One</span>
             </span>
           </button>
 
@@ -437,14 +437,14 @@ function Workspace() {
                   onClick={() => navigateTo(item.id)}
                   className={`inline-flex items-center gap-1.5 xl:gap-2 px-2.5 xl:px-3.5 text-xs xl:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border-t-2 ${
                     active
-                      ? 'border-amber-300 text-amber-200 bg-emerald-900/50'
-                      : 'border-transparent text-emerald-100/80 hover:text-white hover:bg-emerald-800/40'
+                      ? 'border-[#F8B810] text-[#FFE082] bg-[#102B52]/70'
+                      : 'border-transparent text-sky-100/85 hover:text-white hover:bg-[#1E4E8E]/50'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" aria-hidden="true" />
                   <span>{item.label}</span>
                   {item.count !== undefined && (
-                    <span className="font-mono text-[11px] xl:text-xs tabular-nums text-amber-300 font-semibold">
+                    <span className="font-mono text-[11px] xl:text-xs tabular-nums text-[#F8B810] font-semibold">
                       ({item.count})
                     </span>
                   )}
@@ -458,7 +458,7 @@ function Workspace() {
               <button
                 type="button"
                 onClick={() => setShowRegister(true)}
-                className="inline-flex items-center gap-1.5 px-3 xl:px-3.5 py-2 min-h-[36px] text-xs font-semibold text-[#092E26] bg-amber-300 hover:bg-amber-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 xl:px-3.5 py-2 min-h-[36px] text-xs font-semibold text-[#184078] bg-[#F8B810] hover:bg-[#FBC93D] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span className="hidden xl:inline">Register Beneficiary</span>
@@ -466,8 +466,8 @@ function Workspace() {
               </button>
             )}
 
-            <div className="hidden md:flex items-center gap-2 pl-2 border-l border-emerald-800/70">
-              <span className="px-2 py-0.5 text-[10px] font-mono font-semibold tracking-wide bg-emerald-900/90 text-emerald-200 border border-emerald-700/70 rounded">
+            <div className="hidden md:flex items-center gap-2 pl-2 border-l border-[#2B5999]/70">
+              <span className="px-2 py-0.5 text-[10px] font-mono font-semibold tracking-wide bg-[#102B52] text-[#7DD3FC] border border-[#2B5999] rounded">
                 {role}
               </span>
               <img
@@ -475,14 +475,14 @@ function Workspace() {
                 alt={profile.name || 'User'}
                 referrerPolicy="no-referrer"
                 onError={() => setAvatarErr(true)}
-                className="w-7 h-7 rounded-md object-cover border border-emerald-700/60 shrink-0"
+                className="w-7 h-7 rounded-md object-cover border border-[#2B5999] shrink-0"
               />
               <button
                 type="button"
                 onClick={signOut}
                 title={`Sign out (${profile.email})`}
                 aria-label="Sign out"
-                className="p-1.5 text-emerald-200 hover:text-white hover:bg-emerald-800/50 rounded-md transition-colors cursor-pointer"
+                className="p-1.5 text-sky-200 hover:text-white hover:bg-[#1E4E8E]/60 rounded-md transition-colors cursor-pointer"
               >
                 <LogOut className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -493,7 +493,7 @@ function Workspace() {
         {/* Mobile & Tablet Top Navigation Strip */}
         <nav
           aria-label="Mobile navigation"
-          className="lg:hidden border-t border-emerald-800/70 bg-[#0B372D] flex overflow-x-auto no-scrollbar"
+          className="lg:hidden border-t border-[#2B5999]/60 bg-[#143566] flex overflow-x-auto no-scrollbar"
         >
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -505,8 +505,8 @@ function Workspace() {
                 onClick={() => navigateTo(item.id)}
                 className={`flex-1 min-w-[72px] flex flex-col items-center justify-center gap-0.5 py-2 min-h-[44px] text-[11px] font-medium transition-colors border-t-2 cursor-pointer ${
                   active
-                    ? 'border-amber-300 text-amber-200 bg-emerald-900/50'
-                    : 'border-transparent text-emerald-100/75 hover:text-white'
+                    ? 'border-[#F8B810] text-[#FFE082] bg-[#102B52]/70'
+                    : 'border-transparent text-sky-100/80 hover:text-white'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -522,23 +522,23 @@ function Workspace() {
       <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5 no-print">
           <div className="flex items-center gap-2 text-sm">
-            <span className="text-[#4D6D5E]">Nirmaan One</span>
-            <span className="text-[#B8CFC3]" aria-hidden="true">
+            <span className="text-[#4C6484]">Nirmaan One</span>
+            <span className="text-[#BACADE]" aria-hidden="true">
               /
             </span>
-            <h1 className="font-display text-lg font-bold text-[#092E26]">
+            <h1 className="font-display text-lg font-bold text-[#184078]">
               {pageTitle}
             </h1>
           </div>
 
           <div className="flex md:hidden items-center gap-2">
-            <span className="px-2 py-0.5 text-[10px] font-mono font-semibold bg-[#EAF2EE] text-[#092E26] rounded">
+            <span className="px-2 py-0.5 text-[10px] font-mono font-semibold bg-[#E6EEF8] text-[#184078] rounded">
               {role}
             </span>
             <button
               type="button"
               onClick={signOut}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#092E26] bg-white border border-[#D4E2DA] rounded-lg"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#184078] bg-white border border-[#D0DCEB] rounded-lg"
             >
               <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Sign out</span>

@@ -59,7 +59,7 @@ export function RegisterBeneficiaryModal({
     `w-full px-3 py-2 text-sm border rounded-lg focus:outline-none ${
       fieldErrors[field]
         ? 'border-red-500 bg-red-50/40 focus:border-red-600'
-        : 'border-slate-300 focus:border-emerald-700'
+        : 'border-slate-300 focus:border-[#184078]'
     } ${extra}`.trim();
 
   const handleSubmit = async (e: FormEvent) => {
@@ -471,7 +471,7 @@ export function RegisterBeneficiaryModal({
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2 text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+              className="px-5 py-2 text-sm font-medium text-white bg-[#184078] hover:bg-[#12315C] disabled:opacity-50 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
             >
               {submitting
                 ? 'Registering...'
