@@ -111,11 +111,15 @@ export interface BeneficiaryDetail extends BeneficiarySummary {
 export interface ReportingSummary {
   kpis: {
     totalBeneficiaries: number;
+    activeBeneficiaries: number;
     multiProgramBeneficiaries: number;
     transitionReady: number;
     placedBeneficiaries: number;
+    needsFollowUpBeneficiaries: number;
     pendingReviews: number;
     completedTransitions: number;
+    unmappedGeographyCount: number;
+    totalPlacementEnrollments: number;
   };
   programBreakdown: Array<{
     programId: number;
@@ -124,6 +128,7 @@ export interface ReportingSummary {
     category: string;
     stageOrder: number;
     totalEnrollments: number;
+    uniqueBeneficiaries: number;
     active: number;
     completed: number;
     placed: number;
@@ -138,7 +143,28 @@ export interface ReportingSummary {
     placed: number;
     needsFollowUp: number;
   }>;
+  stateBreakdown: Array<{
+    state: string;
+    total: number;
+    active: number;
+    transitionReady: number;
+    placed: number;
+    needsFollowUp: number;
+  }>;
+  monthlyRegistrations: Array<{
+    month: string;
+    count: number;
+  }>;
+  monthlyPlacements: Array<{
+    month: string;
+    count: number;
+  }>;
   districts: string[];
+  states: string[];
+  districtOptions: Array<{
+    district: string;
+    state: string;
+  }>;
 }
 
 export interface PaginatedResponse<T> {

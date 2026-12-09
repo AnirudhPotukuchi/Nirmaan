@@ -9,6 +9,7 @@ import {
   type BeneficiaryFieldErrors,
   type BeneficiaryRegistrationFields,
 } from '../lib/validation.ts';
+import { getDistrictsForState, INDIA_STATES } from '../lib/indiaLocations.ts';
 import type { Program } from '../types.ts';
 
 interface RegisterBeneficiaryModalProps {
@@ -32,8 +33,9 @@ export function RegisterBeneficiaryModal({
   const [guardianName, setGuardianName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [district, setDistrict] = useState('Hyderabad');
-  const [state, setState] = useState('Telangana');
+  const [state, setState] = useState('');
+  const [district, setDistrict] = useState('');
+  const availableDistricts = state ? getDistrictsForState(state) : [];
   const [educationLevel, setEducationLevel] = useState<string>('Grade 10 Completed');
   const [householdIncomeBand, setHouseholdIncomeBand] = useState<string>('Below ₹1.5L / yr');
   const [initialProgramCode, setInitialProgramCode] = useState(
@@ -309,41 +311,60 @@ export function RegisterBeneficiaryModal({
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                District *
+                State *
               </label>
-              <input
-                type="text"
+              <select
                 required
-                maxLength={80}
-                value={district}
+                value={state}
                 onChange={(e) => {
-                  setDistrict(e.target.value);
+                  const nextState = e.target.value;
+                  setState(nextState);
+                  setDistrict('');
+                  clearFieldError('state');
                   clearFieldError('district');
                 }}
-                className={inputClass('district')}
-              />
-              {fieldErrors.district && (
-                <p className="text-xs text-red-600 mt-1">{fieldErrors.district}</p>
+                className={inputClass('state', 'bg-white')}
+              >
+                <option value="">Select State / UT...</option>
+                {INDIA_STATES.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
+              {fieldErrors.state && (
+                <p className="text-xs text-red-600 mt-1">{fieldErrors.state}</p>
               )}
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                State *
+                District *
               </label>
-              <input
-                type="text"
+              <select
                 required
-                maxLength={80}
-                value={state}
+                disabled={!state}
+                value={district}
                 onChange={(e) => {
-                  setState(e.target.value);
-                  clearFieldError('state');
+                  setDistrict(e.target.value);
+                  clearFieldError('district');
                 }}
-                className={inputClass('state')}
-              />
-              {fieldErrors.state && (
-                <p className="text-xs text-red-600 mt-1">{fieldErrors.state}</p>
+                className={inputClass(
+                  'district',
+                  state ? 'bg-white' : 'bg-slate-100 text-slate-500 cursor-not-allowed'
+                )}
+              >
+                <option value="">
+                  {state ? 'Select District...' : 'Select a state first...'}
+                </option>
+                {availableDistricts.map((dist) => (
+                  <option key={dist} value={dist}>
+                    {dist}
+                  </option>
+                ))}
+              </select>
+              {fieldErrors.district && (
+                <p className="text-xs text-red-600 mt-1">{fieldErrors.district}</p>
               )}
             </div>
 

@@ -37,7 +37,7 @@ export type BeneficiaryFieldErrors = Partial<
 >;
 
 const NAME_REGEX = /^[\p{L}][\p{L}\s.'-]{1,99}$/u;
-const PLACE_REGEX = /^[\p{L}][\p{L}\s.'-]{1,79}$/u;
+const PLACE_REGEX = /^[\p{L}][\p{L}0-9\s.'()-]{1,79}$/u;
 const COHORT_REGEX = /^[A-Za-z0-9][A-Za-z0-9\s\-–/&.()]{1,79}$/;
 const CENTER_REGEX = /^[\p{L}0-9][\p{L}0-9\s,.'\-/&()]{2,119}$/u;
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;

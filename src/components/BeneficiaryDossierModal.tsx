@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
 import { isValidEmail } from '../lib/validation.ts';
+import { getDistrictsForState, INDIA_STATES } from '../lib/indiaLocations.ts';
 import type { BeneficiaryDetail, EnrollmentRecord, Program } from '../types.ts';
 import { StatusText } from './StatusText.tsx';
 
@@ -384,27 +385,52 @@ export function BeneficiaryDossierModal({
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">
-                      District
+                      State
                     </label>
-                    <input
-                      type="text"
+                    <select
                       required
-                      value={profileDistrict}
-                      onChange={(e) => setProfileDistrict(e.target.value)}
+                      value={profileState}
+                      onChange={(e) => {
+                        setProfileState(e.target.value);
+                        setProfileDistrict('');
+                      }}
                       className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white"
-                    />
+                    >
+                      <option value="">Select State / UT...</option>
+                      {profileState && !INDIA_STATES.includes(profileState) && (
+                        <option value={profileState}>{profileState}</option>
+                      )}
+                      {INDIA_STATES.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">
-                      State
+                      District
                     </label>
-                    <input
-                      type="text"
+                    <select
                       required
-                      value={profileState}
-                      onChange={(e) => setProfileState(e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white"
-                    />
+                      disabled={!profileState}
+                      value={profileDistrict}
+                      onChange={(e) => setProfileDistrict(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white disabled:bg-slate-100 disabled:text-slate-500"
+                    >
+                      <option value="">
+                        {profileState ? 'Select District...' : 'Select a state first...'}
+                      </option>
+                      {profileDistrict &&
+                        !getDistrictsForState(profileState).includes(profileDistrict) && (
+                          <option value={profileDistrict}>{profileDistrict}</option>
+                        )}
+                      {getDistrictsForState(profileState).map((dist) => (
+                        <option key={dist} value={dist}>
+                          {dist}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">

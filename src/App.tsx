@@ -673,7 +673,17 @@ function Workspace() {
               )}
 
             {activeTab === 'reports' && isAdmin && (
-              <ReportsView programs={programs} />
+              <ReportsView
+                programs={programs}
+                onNavigateToBeneficiaries={(filters) => {
+                  setSearch('');
+                  setStageFilter(filters.stage || 'All');
+                  setStatusFilter(filters.status || 'All');
+                  setDistrictFilter(filters.district || 'All');
+                  setBeneficiaryPage(1);
+                  navigateTo('beneficiaries');
+                }}
+              />
             )}
 
             {activeTab === 'programs' &&

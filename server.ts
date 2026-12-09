@@ -493,9 +493,13 @@ app.post('/api/transitions/:id/action', requireAuth, requireAdmin, async (req: A
 
 app.get('/api/reports/summary', requireAuth, requireAdmin, async (req, res) => {
   try {
+    const state = typeof req.query.state === 'string' ? req.query.state : undefined;
     const district = typeof req.query.district === 'string' ? req.query.district : undefined;
     const stage = typeof req.query.stage === 'string' ? req.query.stage : undefined;
-    const data = await getReportingSummary({ district, stage });
+    const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+    const dateFrom = typeof req.query.dateFrom === 'string' ? req.query.dateFrom : undefined;
+    const dateTo = typeof req.query.dateTo === 'string' ? req.query.dateTo : undefined;
+    const data = await getReportingSummary({ state, district, stage, status, dateFrom, dateTo });
     res.json(data);
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to build report summary.';
@@ -511,8 +515,12 @@ function sanitizeCsvCell(value: string | number): string {
 
 app.get('/api/reports/export.csv', requireAuth, requireAdmin, async (req, res) => {
   try {
+    const state = typeof req.query.state === 'string' ? req.query.state : undefined;
     const district = typeof req.query.district === 'string' ? req.query.district : undefined;
     const stage = typeof req.query.stage === 'string' ? req.query.stage : undefined;
+    const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+    const dateFrom = typeof req.query.dateFrom === 'string' ? req.query.dateFrom : undefined;
+    const dateTo = typeof req.query.dateTo === 'string' ? req.query.dateTo : undefined;
 
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader(
@@ -538,7 +546,7 @@ app.get('/api/reports/export.csv', requireAuth, requireAdmin, async (req, res) =
     let offset = 0;
     while (true) {
       const batch = await exportBeneficiariesBatch(
-        { district, stage },
+        { state, district, stage, status, dateFrom, dateTo },
         offset,
         BATCH_SIZE
       );
