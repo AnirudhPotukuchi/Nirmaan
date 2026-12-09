@@ -35,7 +35,6 @@ import { RegistryDashboardView } from './components/RegistryDashboardView.tsx';
 import { BeneficiaryDashboardView } from './components/BeneficiaryDashboardView.tsx';
 import { UserManagementView } from './components/UserManagementView.tsx';
 import { AccessDeniedView } from './components/AccessDeniedView.tsx';
-import { PWAInstallButton } from './components/PWAInstallButton.tsx';
 import { OfflineIndicator } from './components/OfflineIndicator.tsx';
 
 type NavTab =
@@ -90,7 +89,6 @@ const ALLOWED_TABS_BY_ROLE: Record<AppRole, NavTab[]> = {
     'reports',
     'programs',
     'users',
-    'my-journey',
   ],
   REGISTRY: ['registry', 'beneficiaries', 'transitions', 'programs'],
   BENEFICIARY: ['my-journey'],
@@ -194,9 +192,6 @@ function Workspace() {
 
   const [showRegister, setShowRegister] = useState(false);
   const [selectedBeneficiaryId, setSelectedBeneficiaryId] = useState<
-    number | null
-  >(null);
-  const [previewBeneficiaryId, setPreviewBeneficiaryId] = useState<
     number | null
   >(null);
 
@@ -395,7 +390,7 @@ function Workspace() {
       label: 'My Journey',
       shortLabel: 'Journey',
       icon: GraduationCap,
-      roles: ['ADMIN', 'BENEFICIARY'],
+      roles: ['BENEFICIARY'],
     },
   ];
 
@@ -412,7 +407,7 @@ function Workspace() {
     <div className="min-h-screen flex flex-col">
       {/* Top Navigation Bar (Desktop & Mobile) */}
       <header className="bg-[#092E26] text-white border-b border-emerald-950/60 sticky top-0 z-40 no-print">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4 lg:gap-8">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3 lg:gap-4 xl:gap-6">
           <button
             type="button"
             onClick={navigateHome}
@@ -429,7 +424,7 @@ function Workspace() {
           </button>
 
           <nav
-            className="hidden lg:flex items-stretch h-full gap-1 overflow-x-auto"
+            className="hidden lg:flex items-stretch h-full gap-0.5 xl:gap-1 min-w-0"
             aria-label="Primary navigation"
           >
             {navItems.map((item) => {
@@ -440,16 +435,16 @@ function Workspace() {
                   key={item.id}
                   type="button"
                   onClick={() => navigateTo(item.id)}
-                  className={`inline-flex items-center gap-2 px-3.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border-t-2 ${
+                  className={`inline-flex items-center gap-1.5 xl:gap-2 px-2.5 xl:px-3.5 text-xs xl:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border-t-2 ${
                     active
                       ? 'border-amber-300 text-amber-200 bg-emerald-900/50'
                       : 'border-transparent text-emerald-100/80 hover:text-white hover:bg-emerald-800/40'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <Icon className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" aria-hidden="true" />
                   <span>{item.label}</span>
                   {item.count !== undefined && (
-                    <span className="font-mono text-xs tabular-nums text-amber-300 font-semibold">
+                    <span className="font-mono text-[11px] xl:text-xs tabular-nums text-amber-300 font-semibold">
                       ({item.count})
                     </span>
                   )}
@@ -458,20 +453,16 @@ function Workspace() {
             })}
           </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <div className="hidden sm:block">
-              <PWAInstallButton variant="sidebar" />
-            </div>
-
+          <div className="flex items-center gap-2 xl:gap-2.5 shrink-0">
             {canRegister && (
               <button
                 type="button"
                 onClick={() => setShowRegister(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs font-semibold text-[#092E26] bg-amber-300 hover:bg-amber-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 xl:px-3.5 py-2 min-h-[36px] text-xs font-semibold text-[#092E26] bg-amber-300 hover:bg-amber-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Register Beneficiary</span>
-                <span className="sm:hidden">Register</span>
+                <span className="hidden xl:inline">Register Beneficiary</span>
+                <span className="xl:hidden">Register</span>
               </button>
             )}
 
@@ -502,7 +493,7 @@ function Workspace() {
         {/* Mobile & Tablet Top Navigation Strip */}
         <nav
           aria-label="Mobile navigation"
-          className="lg:hidden border-t border-emerald-800/70 bg-[#0B372D] flex overflow-x-auto"
+          className="lg:hidden border-t border-emerald-800/70 bg-[#0B372D] flex overflow-x-auto no-scrollbar"
         >
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -540,11 +531,10 @@ function Workspace() {
             </h1>
           </div>
 
-          <div className="flex sm:hidden items-center gap-2">
+          <div className="flex md:hidden items-center gap-2">
             <span className="px-2 py-0.5 text-[10px] font-mono font-semibold bg-[#EAF2EE] text-[#092E26] rounded">
               {role}
             </span>
-            <PWAInstallButton variant="header" />
             <button
               type="button"
               onClick={signOut}
@@ -701,42 +691,12 @@ function Workspace() {
               />
             )}
 
-            {activeTab === 'my-journey' &&
-              (role === 'ADMIN' || role === 'BENEFICIARY') && (
-                <div className="space-y-4">
-                  {isAdmin && beneficiaries.length > 0 && (
-                    <div className="bg-white/95 border border-[#D4E2DA] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs">
-                      <span className="font-medium text-[#092E26]">
-                        Admin Preview Mode: Inspect Beneficiary Portal as any student
-                      </span>
-                      <select
-                        aria-label="Preview beneficiary portal"
-                        value={previewBeneficiaryId ?? ''}
-                        onChange={(e) =>
-                          setPreviewBeneficiaryId(
-                            e.target.value ? Number(e.target.value) : null
-                          )
-                        }
-                        className="px-3 py-1.5 border border-[#C8DBD0] rounded-lg bg-white text-[#092E26]"
-                      >
-                        <option value="">
-                          My Linked Profile ({profile.linkedBeneficiary?.nirmaanId || 'None'})
-                        </option>
-                        {beneficiaries.map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {b.nirmaanId} — {b.fullName}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                  <BeneficiaryDashboardView
-                    userEmail={profile.email}
-                    userUid={profile.uid}
-                    previewBeneficiaryId={isAdmin ? previewBeneficiaryId : null}
-                  />
-                </div>
-              )}
+            {activeTab === 'my-journey' && role === 'BENEFICIARY' && (
+              <BeneficiaryDashboardView
+                userEmail={profile.email}
+                userUid={profile.uid}
+              />
+            )}
           </>
         )}
       </main>
