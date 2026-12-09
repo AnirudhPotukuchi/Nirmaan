@@ -18,9 +18,16 @@ export const requireAuth = async (
   }
 
   const token = authHeader.split('Bearer ')[1];
+  let decodedToken: DecodedIdToken;
   try {
-    const decodedToken = await adminAuth.verifyIdToken(token);
-    req.user = decodedToken;
+    decodedToken = await adminAuth.verifyIdToken(token);
+  } catch (error) {
+    console.error('Error verifying Firebase ID token:', error);
+    return res.status(401).json({ error: 'Unauthorized: Invalid token' });
+  }
+
+  req.user = decodedToken;
+  try {
     await getOrCreateUser(
       decodedToken.uid,
       decodedToken.email || 'coordinator@nirmaan.org',
@@ -28,7 +35,10 @@ export const requireAuth = async (
     );
     next();
   } catch (error) {
-    console.error('Error verifying Firebase ID token:', error);
-    return res.status(401).json({ error: 'Unauthorized: Invalid token' });
+    console.error('Error syncing authenticated user to database:', error);
+    return res.status(500).json({
+      error:
+        'Database connection or user sync failed. Check PostgreSQL settings in .env and run Drizzle migrations.',
+    });
   }
 };
