@@ -369,7 +369,7 @@ export function UserManagementView({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Full Name *
+                  Full Name <span className="text-red-600" aria-hidden="true">*</span>
                 </label>
                 <input
                   type="text"
@@ -391,7 +391,7 @@ export function UserManagementView({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Google Login Email *
+                  Google Login Email <span className="text-red-600" aria-hidden="true">*</span>
                 </label>
                 <input
                   type="email"
@@ -559,7 +559,7 @@ export function UserManagementView({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Full Name *
+                  Full Name <span className="text-red-600" aria-hidden="true">*</span>
                 </label>
                 <input
                   type="text"
@@ -581,7 +581,7 @@ export function UserManagementView({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Google Login Email *
+                  Google Login Email <span className="text-red-600" aria-hidden="true">*</span>
                 </label>
                 <input
                   type="email"
@@ -625,7 +625,7 @@ export function UserManagementView({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Assigned District *
+                  Assigned District <span className="text-red-600" aria-hidden="true">*</span>
                 </label>
                 <input
                   type="text"
@@ -646,7 +646,7 @@ export function UserManagementView({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  State *
+                  State <span className="text-red-600" aria-hidden="true">*</span>
                 </label>
                 <input
                   type="text"
@@ -667,7 +667,7 @@ export function UserManagementView({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Center / Office Name *
+                  Center / Office Name <span className="text-red-600" aria-hidden="true">*</span>
                 </label>
                 <input
                   type="text"

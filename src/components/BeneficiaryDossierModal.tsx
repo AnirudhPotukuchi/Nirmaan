@@ -1133,7 +1133,7 @@ export function BeneficiaryDossierModal({
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-slate-700 mb-1">
-                          Summary Title *
+                          Summary Title <span className="text-red-600" aria-hidden="true">*</span>
                         </label>
                         <input
                           type="text"

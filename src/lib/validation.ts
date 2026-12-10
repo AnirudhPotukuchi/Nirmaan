@@ -37,11 +37,11 @@ export interface BeneficiaryRegistrationFields {
   state: string;
   educationLevel: string;
   householdIncomeBand: string;
-  govtIdType: string;
-  govtIdNumber: string;
-  govtIdProofName: string;
-  govtIdProofMime: string;
-  govtIdProofData: string;
+  govtIdType?: string;
+  govtIdNumber?: string;
+  govtIdProofName?: string;
+  govtIdProofMime?: string;
+  govtIdProofData?: string;
   initialProgramCode: string;
   cohort: string;
   centerName: string;
@@ -266,66 +266,69 @@ export function validateBeneficiaryRegistrationInput(
 
   let sanitizedGovtIdNumber = '';
   let sanitizedProofMime = '';
+  const hasAnyGovtIdInput = Boolean(govtIdType || rawGovtIdNumber || govtIdProofData);
 
-  if (
-    !govtIdType ||
-    !ALLOWED_GOVT_ID_TYPES.includes(govtIdType as (typeof ALLOWED_GOVT_ID_TYPES)[number])
-  ) {
-    errors.govtIdType = 'Select a valid Govt. ID type (Aadhar, PAN, Voter, or Other).';
-  }
+  if (hasAnyGovtIdInput) {
+    if (
+      !govtIdType ||
+      !ALLOWED_GOVT_ID_TYPES.includes(govtIdType as (typeof ALLOWED_GOVT_ID_TYPES)[number])
+    ) {
+      errors.govtIdType = 'Select a valid Govt. ID type (Aadhar, PAN, Voter, or Other).';
+    }
 
-  if (!rawGovtIdNumber) {
-    errors.govtIdNumber = 'Enter the Govt. ID number.';
-  } else if (govtIdType === 'Aadhar') {
-    const compact = rawGovtIdNumber.replace(/\s+/g, '');
-    if (!/^\d{12}$/.test(compact)) {
-      errors.govtIdNumber = 'Aadhar number must be exactly 12 digits.';
-    } else {
-      sanitizedGovtIdNumber = compact;
-    }
-  } else if (govtIdType === 'PAN') {
-    const compact = rawGovtIdNumber.replace(/\s+/g, '').toUpperCase();
-    if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(compact)) {
-      errors.govtIdNumber = 'Enter a valid 10-character PAN (e.g. ABCDE1234F).';
-    } else {
-      sanitizedGovtIdNumber = compact;
-    }
-  } else if (govtIdType === 'Voter') {
-    const compact = rawGovtIdNumber.replace(/\s+/g, '').toUpperCase();
-    if (!/^[A-Z0-9/\-]{6,20}$/.test(compact)) {
-      errors.govtIdNumber = 'Enter a valid Voter ID (6–20 alphanumeric characters).';
-    } else {
-      sanitizedGovtIdNumber = compact;
-    }
-  } else if (govtIdType === 'Other') {
-    if (!/^[A-Za-z0-9\s/\-]{4,30}$/.test(rawGovtIdNumber)) {
-      errors.govtIdNumber = 'Enter a valid ID number (4–30 characters).';
+    if (!rawGovtIdNumber) {
+      errors.govtIdNumber = 'Enter the Govt. ID number.';
+    } else if (govtIdType === 'Aadhar') {
+      const compact = rawGovtIdNumber.replace(/\s+/g, '');
+      if (!/^\d{12}$/.test(compact)) {
+        errors.govtIdNumber = 'Aadhar number must be exactly 12 digits.';
+      } else {
+        sanitizedGovtIdNumber = compact;
+      }
+    } else if (govtIdType === 'PAN') {
+      const compact = rawGovtIdNumber.replace(/\s+/g, '').toUpperCase();
+      if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(compact)) {
+        errors.govtIdNumber = 'Enter a valid 10-character PAN (e.g. ABCDE1234F).';
+      } else {
+        sanitizedGovtIdNumber = compact;
+      }
+    } else if (govtIdType === 'Voter') {
+      const compact = rawGovtIdNumber.replace(/\s+/g, '').toUpperCase();
+      if (!/^[A-Z0-9/\-]{6,20}$/.test(compact)) {
+        errors.govtIdNumber = 'Enter a valid Voter ID (6–20 alphanumeric characters).';
+      } else {
+        sanitizedGovtIdNumber = compact;
+      }
+    } else if (govtIdType === 'Other') {
+      if (!/^[A-Za-z0-9\s/\-]{4,30}$/.test(rawGovtIdNumber)) {
+        errors.govtIdNumber = 'Enter a valid ID number (4–30 characters).';
+      } else {
+        sanitizedGovtIdNumber = rawGovtIdNumber;
+      }
     } else {
       sanitizedGovtIdNumber = rawGovtIdNumber;
     }
-  } else {
-    sanitizedGovtIdNumber = rawGovtIdNumber;
-  }
 
-  if (!govtIdProofData) {
-    errors.govtIdProofData = 'Attach an ID proof file (PDF, JPG, PNG, or WEBP up to 2 MB).';
-  } else {
-    const match = /^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,([A-Za-z0-9+/=]+)$/.exec(
-      govtIdProofData
-    );
-    if (!match) {
-      errors.govtIdProofData = 'Proof must be a valid PDF, JPG, PNG, or WEBP file.';
+    if (!govtIdProofData) {
+      errors.govtIdProofData = 'Attach an ID proof file (PDF, JPG, PNG, or WEBP up to 2 MB).';
     } else {
-      const mime = match[1];
-      const b64 = match[2];
-      const padding = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
-      const decodedBytes = Math.floor((b64.length * 3) / 4) - padding;
-      if (decodedBytes <= 0 || decodedBytes > MAX_PROOF_BYTES) {
-        errors.govtIdProofData = 'Proof file size must be 2 MB or smaller.';
-      } else if (rawGovtIdProofMime && rawGovtIdProofMime !== mime) {
-        errors.govtIdProofData = 'Uploaded file type does not match its MIME header.';
+      const match = /^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,([A-Za-z0-9+/=]+)$/.exec(
+        govtIdProofData
+      );
+      if (!match) {
+        errors.govtIdProofData = 'Proof must be a valid PDF, JPG, PNG, or WEBP file.';
       } else {
-        sanitizedProofMime = mime;
+        const mime = match[1];
+        const b64 = match[2];
+        const padding = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
+        const decodedBytes = Math.floor((b64.length * 3) / 4) - padding;
+        if (decodedBytes <= 0 || decodedBytes > MAX_PROOF_BYTES) {
+          errors.govtIdProofData = 'Proof file size must be 2 MB or smaller.';
+        } else if (rawGovtIdProofMime && rawGovtIdProofMime !== mime) {
+          errors.govtIdProofData = 'Uploaded file type does not match its MIME header.';
+        } else {
+          sanitizedProofMime = mime;
+        }
       }
     }
   }

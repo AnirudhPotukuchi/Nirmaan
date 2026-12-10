@@ -378,7 +378,7 @@ export function RegisterBeneficiaryModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Full Name *
+                Full Name <span className="text-red-600" aria-hidden="true">*</span>
               </label>
               <input
                 type="text"
@@ -399,7 +399,7 @@ export function RegisterBeneficiaryModal({
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Date of Birth *
+                Date of Birth <span className="text-red-600" aria-hidden="true">*</span>
               </label>
               <input
                 type="date"
@@ -419,7 +419,7 @@ export function RegisterBeneficiaryModal({
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Gender *
+                Gender <span className="text-red-600" aria-hidden="true">*</span>
               </label>
               <select
                 value={gender}
@@ -442,7 +442,7 @@ export function RegisterBeneficiaryModal({
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Current Education Level *
+                Current Education Level <span className="text-red-600" aria-hidden="true">*</span>
               </label>
               <select
                 value={educationLevel}
@@ -489,7 +489,7 @@ export function RegisterBeneficiaryModal({
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Contact Phone *
+                Contact Phone <span className="text-red-600" aria-hidden="true">*</span>
               </label>
               <input
                 type="tel"
@@ -510,7 +510,7 @@ export function RegisterBeneficiaryModal({
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Login Email (Beneficiary Portal) *
+                Login Email (Beneficiary Portal) <span className="text-red-600" aria-hidden="true">*</span>
               </label>
               <input
                 type="email"
@@ -534,7 +534,7 @@ export function RegisterBeneficiaryModal({
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                State *
+                State <span className="text-red-600" aria-hidden="true">*</span>
               </label>
               <select
                 required
@@ -562,7 +562,7 @@ export function RegisterBeneficiaryModal({
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                District *
+                District <span className="text-red-600" aria-hidden="true">*</span>
               </label>
               <select
                 required
@@ -618,7 +618,7 @@ export function RegisterBeneficiaryModal({
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Entry Program *
+                Entry Program <span className="text-red-600" aria-hidden="true">*</span>
               </label>
               <select
                 value={initialProgramCode}
@@ -643,7 +643,7 @@ export function RegisterBeneficiaryModal({
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Cohort / Batch *
+                Cohort / Batch <span className="text-red-600" aria-hidden="true">*</span>
               </label>
               <input
                 type="text"
@@ -663,7 +663,7 @@ export function RegisterBeneficiaryModal({
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                School / Training Center *
+                School / Training Center <span className="text-red-600" aria-hidden="true">*</span>
               </label>
               <input
                 type="text"
@@ -683,7 +683,7 @@ export function RegisterBeneficiaryModal({
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Enrollment Date *
+                Enrollment Date <span className="text-red-600" aria-hidden="true">*</span>
               </label>
               <input
                 type="date"
@@ -711,22 +711,36 @@ export function RegisterBeneficiaryModal({
                 <ShieldCheck className="w-4 h-4 text-[#184078]" />
                 <div>
                   <h3 className="text-xs font-semibold text-[#0D2448]">
-                    Government ID Verification *
+                    Government ID Verification
                   </h3>
                   <p className="text-[11px] text-slate-500">
-                    Required — select ID type, enter ID number, and attach verification proof.
+                    Optional — if an ID type is chosen, ID number and proof attachment are required.
                   </p>
                 </div>
               </div>
+              {govtIdType && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGovtIdType('');
+                    setGovtIdNumber('');
+                    clearGovtIdProof();
+                    clearFieldError('govtIdType');
+                    clearFieldError('govtIdNumber');
+                  }}
+                  className="text-[11px] font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
+                >
+                  Clear ID
+                </button>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                  Govt. ID Type *
+                  Govt. ID Type
                 </label>
                 <select
-                  required
                   value={govtIdType}
                   onChange={(e) => {
                     const nextType = e.target.value;
@@ -734,12 +748,13 @@ export function RegisterBeneficiaryModal({
                     clearFieldError('govtIdType');
                     if (!nextType) {
                       setGovtIdNumber('');
+                      clearGovtIdProof();
                       clearFieldError('govtIdNumber');
                     }
                   }}
                   className={inputClass('govtIdType', 'bg-white')}
                 >
-                  <option value="">Select Govt. ID Type...</option>
+                  <option value="">None / Add Later</option>
                   {ALLOWED_GOVT_ID_TYPES.map((t) => (
                     <option key={t} value={t}>
                       {t}
@@ -753,11 +768,10 @@ export function RegisterBeneficiaryModal({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                  Govt. ID Number *
+                  Govt. ID Number {govtIdType && <span className="text-red-600" aria-hidden="true">*</span>}
                 </label>
                 <input
                   type="text"
-                  required
                   disabled={!govtIdType}
                   maxLength={30}
                   value={govtIdNumber}
@@ -790,7 +804,7 @@ export function RegisterBeneficiaryModal({
 
               <div className="sm:col-span-2">
                 <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                  Attach Proof (PDF, JPG, PNG, WEBP — max 2 MB) *
+                  Attach Proof (PDF, JPG, PNG, WEBP — max 2 MB) {govtIdType && <span className="text-red-600" aria-hidden="true">*</span>}
                 </label>
 
                 <input
