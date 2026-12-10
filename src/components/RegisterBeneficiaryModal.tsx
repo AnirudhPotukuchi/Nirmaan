@@ -37,14 +37,14 @@ export function RegisterBeneficiaryModal({
 }: RegisterBeneficiaryModalProps) {
   const today = new Date().toISOString().slice(0, 10);
 
-  const [fullName, setFullName] = useState('');
+  const [fullName, setFullName] = useState('Swamy Nathan');
   const [dateOfBirth, setDateOfBirth] = useState('2009-06-15');
-  const [gender, setGender] = useState<string>('Female');
+  const [gender, setGender] = useState<string>('Male');
   const [guardianName, setGuardianName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
-  const [state, setState] = useState('');
-  const [district, setDistrict] = useState('');
+  const [phone, setPhone] = useState('9876543210');
+  const [email, setEmail] = useState('swamynathan1506@gmail.com');
+  const [state, setState] = useState('Tamil Nadu');
+  const [district, setDistrict] = useState('Coimbatore');
   const availableDistricts = state ? getDistrictsForState(state) : [];
   const [educationLevel, setEducationLevel] = useState<string>('Grade 10 Completed');
   const [householdIncomeBand, setHouseholdIncomeBand] = useState<string>('Below ₹1.5L / yr');
